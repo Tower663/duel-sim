@@ -1,5 +1,5 @@
 /* Offline helper for Duel Simulator: caches the app so it opens without a connection. */
-const CACHE = 'duelsim-v1';
+const CACHE = 'duelsim-v2';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
@@ -12,9 +12,13 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   // Network first for the page (so updates arrive), cache fallback when offline.
   if (req.mode === 'navigate') {
-    e.respondWith(fetch(req).then(r => { const cp = r.clone(); caches.open(CACHE).then(c => c.put('./index.html', cp)); return r; })
-      .catch(() => caches.match('./index.html').then(r => r || caches.match('./'))));
+    // Only a good response replaces the saved copy. If the site is gone (404) or offline, use the saved app.
+    const saved = () => caches.match('./index.html').then(r => r || caches.match('./'));
+    e.respondWith(fetch(req).then(r => {
+      if (!r.ok) return saved().then(s => s || r);
+      const cp = r.clone(); caches.open(CACHE).then(c => c.put('./index.html', cp)); return r;
+    }).catch(saved));
     return;
   }
-  e.respondWith(caches.match(req).then(r => r || fetch(req).then(res => { const cp = res.clone(); caches.open(CACHE).then(c => c.put(req, cp)); return res; })));
+  e.respondWith(caches.match(req).then(r => r || fetch(req).then(res => { if (res.ok) { const cp = res.clone(); caches.open(CACHE).then(c => c.put(req, cp)); } return res; })));
 });
