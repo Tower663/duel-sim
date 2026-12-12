@@ -1,0 +1,2222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Duel Sim">
+<meta name="theme-color" content="#07080f">
+<meta name="format-detection" content="telephone=no">
+<title>Duel Simulator</title>
+<meta name="claude:search" content="A solo card-duel tabletop for combo testing, made for phones. Drag cards between zones, piles and the hand, track life points and phases, undo or rewind any move, and build decks and custom cards. Dark arena look with a free-placement field, look mode with tilt and zoom, and a card creator. Similar to a trading card game simulator or virtual tabletop.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{
+  --bg0:#07080f; --bg1:#0d1020; --bg2:#151a31; --bg3:#1e2544; --line:#2b3463;
+  --tx:#e8ebff; --tx2:#a3abd6; --tx3:#6b74a6;
+  --acc:#7c8cff; --acc2:#b18cff; --gold:#f2c94c; --good:#3ddc97; --bad:#ff5d73;
+  --st:env(safe-area-inset-top,0px); --sb:env(safe-area-inset-bottom,0px);
+  --sl:env(safe-area-inset-left,0px); --sr:env(safe-area-inset-right,0px);
+  --r:14px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+html,body{margin:0;height:100%;overflow:hidden;position:fixed;inset:0;width:100%;
+  background:var(--bg0);color:var(--tx);overscroll-behavior:none;
+  font:15px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;
+  -webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%;touch-action:none}
+input,textarea,select{font:inherit;font-size:16px;color:var(--tx);background:var(--bg1);
+  border:1px solid var(--line);border-radius:10px;padding:9px 10px;width:100%;
+  -webkit-user-select:text;user-select:text;outline:none}
+input:focus,textarea:focus,select:focus{border-color:var(--acc)}
+textarea{resize:vertical;min-height:90px}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
+input[type=range]{padding:0;border:0;background:transparent;accent-color:var(--acc);height:30px}
+button{font:inherit;color:var(--tx);background:var(--bg3);border:1px solid var(--line);
+  border-radius:12px;padding:0 14px;min-height:44px;cursor:pointer;touch-action:manipulation;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+button:active{transform:scale(.97);filter:brightness(1.2)}
+button.pri{background:linear-gradient(135deg,#5865f2,#8b5cf6);border-color:transparent;font-weight:600}
+button.ghost{background:transparent}
+button.danger{color:var(--bad)}
+button.sm{min-height:36px;padding:0 10px;font-size:14px;border-radius:10px}
+button.icon{width:44px;padding:0;font-size:19px}
+button:disabled{opacity:.35;pointer-events:none}
+button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.app{position:fixed;inset:0;display:flex;flex-direction:column}
+.screen{position:absolute;inset:0;display:none;flex-direction:column;
+  padding:var(--st) var(--sr) 0 var(--sl);background:radial-gradient(120% 80% at 50% 0%,#1a1f45 0%,var(--bg0) 60%)}
+.screen.show{display:flex}
+.bar{display:flex;align-items:center;gap:8px;padding:6px 10px;min-height:52px;flex:none}
+.bar h2{flex:1;margin:0;font-size:18px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain;
+  padding:8px 14px calc(20px + var(--sb))}
+.muted{color:var(--tx2)} .small{font-size:13px} .tiny{font-size:11px}
+.row{display:flex;gap:8px;align-items:center} .row.wrap{flex-wrap:wrap} .grow{flex:1;min-width:0}
+.col{display:flex;flex-direction:column;gap:8px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--tx2)}
+.card-box{background:var(--bg1);border:1px solid var(--line);border-radius:var(--r);padding:12px}
+h3{margin:18px 0 8px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--tx3)}
+
+/* Title */
+#scr-title{align-items:center;justify-content:center;text-align:center}
+.logo{width:120px;height:120px;margin-bottom:8px;filter:drop-shadow(0 0 24px #6d5cff88)}
+.title-name{font-size:30px;font-weight:800;letter-spacing:.02em;
+  background:linear-gradient(90deg,#c9d0ff,#b18cff,#7c8cff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.menu-list{display:flex;flex-direction:column;gap:10px;width:min(320px,80vw);margin-top:26px}
+.menu-list button{min-height:54px;font-size:17px;border-radius:16px}
+
+/* lists */
+.li{display:flex;align-items:center;gap:10px;padding:10px;border-radius:12px;background:var(--bg1);border:1px solid var(--line);margin-bottom:8px}
+.li .t{flex:1;min-width:0} .li .t b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:8px}
+.thumb{position:relative;aspect-ratio:59/86;border-radius:5px;overflow:hidden;background:#000;box-shadow:0 2px 6px #0008}
+.thumb img{width:100%;height:100%;display:block;object-fit:cover;pointer-events:none}
+.thumb .cnt{position:absolute;right:3px;bottom:3px;background:#000c;border-radius:8px;padding:1px 6px;font-size:12px;font-weight:700}
+.thumb .nm{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(transparent,#000d);font-size:10px;padding:8px 3px 2px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chips{display:flex;gap:6px;overflow-x:auto;touch-action:pan-x;padding-bottom:4px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;min-height:34px;padding:0 12px;border-radius:17px;font-size:14px}
+.seg{display:flex;background:var(--bg1);border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px}
+.seg button{flex:1;min-height:36px;border:0;background:transparent;border-radius:9px;font-size:14px}
+.seg button.on{background:var(--bg3);color:var(--tx)}
+.bad{color:var(--bad)} .good{color:var(--good)}
+
+/* Sheets & overlays */
+.veil{position:fixed;inset:0;background:#0009;z-index:50;display:flex;align-items:flex-end;justify-content:center;
+  animation:fadein .15s ease}
+.veil.center{align-items:center}
+.sheet{width:min(560px,100%);max-height:86%;display:flex;flex-direction:column;background:var(--bg2);
+  border:1px solid var(--line);border-bottom:0;border-radius:20px 20px 0 0;
+  padding:8px 14px calc(14px + var(--sb));animation:up .2s cubic-bezier(.2,.8,.2,1);box-shadow:0 -10px 40px #000a}
+.veil.center .sheet{border-radius:20px;border-bottom:1px solid var(--line);max-height:80%;width:min(420px,92%);padding-bottom:14px}
+.sheet .grab{width:38px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 8px}
+.sheet .hd{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.sheet .hd b{flex:1;font-size:17px}
+.sheet .body{overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;min-height:0}
+.acts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.acts button{min-height:48px;font-size:14px;white-space:normal;line-height:1.1;padding:4px 6px}
+.acts .sep{grid-column:1/-1;font-size:11px;color:var(--tx3);text-transform:uppercase;letter-spacing:.08em;margin-top:6px}
+@keyframes up{from{transform:translateY(40%);opacity:.4}to{transform:none;opacity:1}}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+.toast{position:fixed;left:50%;top:34%;transform:translateX(-50%);z-index:90;
+  background:#1d2347f2;border:1px solid var(--acc);padding:10px 16px;border-radius:14px;font-weight:600;
+  box-shadow:0 8px 30px #000a;pointer-events:none;animation:toast 2.2s ease forwards;max-width:86%;text-align:center}
+@keyframes toast{0%{opacity:0;transform:translate(-50%,-10px)}10%,80%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
+
+/* Full card view */
+.viewer{position:fixed;inset:0;z-index:80;background:#05060cf2;display:flex;flex-direction:column;align-items:center;
+  padding:calc(var(--st) + 14px) 16px calc(var(--sb) + 14px);animation:fadein .15s}
+.viewer img{max-width:100%;max-height:62%;border-radius:12px;box-shadow:0 0 40px #6d5cff55;animation:pop .2s cubic-bezier(.2,.9,.3,1.2)}
+.viewer .vt{width:min(520px,100%);overflow-y:auto;touch-action:pan-y;margin-top:12px;flex:1;min-height:0}
+.viewer .vt h4{margin:0 0 4px;font-size:19px}
+.viewer .vt p{white-space:pre-wrap;margin:6px 0;color:var(--tx2);-webkit-user-select:text;user-select:text}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+
+/* ======= DUEL ======= */
+#scr-duel{padding:0;background:#05060c}
+.dtop{display:flex;align-items:center;gap:4px;padding:calc(var(--st) + 4px) calc(var(--sr) + 6px) 4px calc(var(--sl) + 6px);
+  background:linear-gradient(#0b0e1df5,#0b0e1dd0);border-bottom:1px solid #1d2444;z-index:5;flex:none}
+.dtop button.icon{width:38px;min-height:40px;font-size:18px;border-radius:11px;background:#151a33}
+.dtop .turn{flex:1;text-align:center;font-size:13px;line-height:1.15;min-width:0}
+.dtop .turn b{font-size:15px}
+.stage{position:relative;flex:1;overflow:hidden;touch-action:none;perspective:1400px;
+  background:radial-gradient(90% 60% at 50% 50%,#141a3a 0%,#080a16 70%)}
+.world{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+.world.anim{transition:transform .55s cubic-bezier(.3,.7,.2,1)}
+.felt{position:absolute;border-radius:40px;background:
+  radial-gradient(60% 50% at 50% 50%,#1a2150 0%,#10142e 60%,#0b0e22 100%);
+  box-shadow:inset 0 0 120px #000c, 0 0 0 2px #232b5c}
+.mid{position:absolute;height:2px;background:linear-gradient(90deg,transparent,#7c8cff66,transparent)}
+.zone{position:absolute;border:2px solid #36418a;border-radius:10px;background:#141a3a88;
+  box-shadow:inset 0 0 18px #0008;transition:box-shadow .2s,border-color .2s}
+.zone .zl{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;
+  font-size:15px;font-weight:700;letter-spacing:.06em;color:#4a56a8;pointer-events:none;line-height:1.1}
+.zone.emz{border-color:#6b4fc7;background:#231a4a88}
+.zone.pz .zl{color:#3e9c86} .zone.pz{border-color:#2f6f66}
+.zone.fz{border-color:#2f7a52} .zone.fz .zl{color:#3a8c60}
+.zone.pile{border-style:dashed}
+.zone.lit{border-color:#ffd54a;box-shadow:0 0 22px #ffd54aaa,inset 0 0 18px #ffd54a55}
+.zone.hov{border-color:#9fb0ff;box-shadow:0 0 18px #7c8cffaa}
+.pilec{position:absolute;pointer-events:auto}
+.pilec img{position:absolute;inset:0;width:100%;height:100%;border-radius:6px;box-shadow:0 3px 0 #000a,0 6px 0 #0006;pointer-events:none}
+.pilec .pc{position:absolute;left:50%;bottom:-14px;transform:translateX(-50%);transition:transform .5s;background:#000d;border:1px solid #444c80;
+  border-radius:12px;padding:1px 9px;font-size:20px;font-weight:800;pointer-events:none}
+.pilec.shuf{animation:shuf .5s}
+@keyframes shuf{0%,100%{transform:none}20%{transform:translateX(-12px) rotate(-6deg)}40%{transform:translateX(12px) rotate(6deg)}60%{transform:translateX(-8px) rotate(-3deg)}80%{transform:translateX(6px)}}
+.tc{position:absolute;left:0;top:0;width:100px;height:146px;margin:-73px 0 0 -50px;
+  transition:transform .28s cubic-bezier(.3,.8,.3,1);pointer-events:auto}
+.tc.drag{transition:none;z-index:9999 !important}
+.tc.drag .cf{box-shadow:0 18px 30px #000c,0 0 0 2px #9fb0ff}
+.tc .cf{position:absolute;inset:0;border-radius:6px;overflow:hidden;box-shadow:0 3px 8px #000b;background:#000}
+.tc .cf img{width:100%;height:100%;display:block;pointer-events:none}
+.tc.flip .cf{animation:flipx .32s ease}
+@keyframes flipx{0%,100%{transform:scaleX(1)}50%{transform:scaleX(0)}}
+.tc .mat{position:absolute;inset:0;border-radius:6px;background:#222;border:1px solid #555;pointer-events:none}
+.badge{position:absolute;pointer-events:none;font-weight:800;border-radius:9px;padding:1px 6px;font-size:18px;white-space:nowrap}
+.b-ctr{right:-10px;top:-10px;background:var(--gold);color:#2a1c00;min-width:28px;text-align:center;border-radius:14px;box-shadow:0 2px 6px #000a}
+.b-mat{left:-10px;top:-10px;background:#3b2a7a;border:1px solid #8b6cff;font-size:16px}
+.b-stat{left:50%;bottom:-16px;transform:translateX(-50%);background:#000e;border:1px solid #444c80;font-size:16px}
+.b-stat .up{color:var(--good)} .b-stat .dn{color:var(--bad)}
+.b-note{right:-12px;top:42%;background:#2a6;font-size:14px;border-radius:10px}
+.b-eq{left:-12px;top:42%;background:#a65d00;font-size:14px}
+.svgl{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+.lp{position:absolute;z-index:4;display:flex;align-items:center;gap:6px;padding:4px 10px 4px 8px;border-radius:12px;
+  background:#0b0e1de0;border:1px solid #2a3368;font-weight:800;font-size:17px;font-variant-numeric:tabular-nums;touch-action:manipulation}
+.lp small{font-size:10px;color:var(--tx3);font-weight:700}
+.lp.act{border-color:var(--gold);box-shadow:0 0 12px #f2c94c55}
+.lp.lpanim{animation:lpf .5s}
+@keyframes lpf{50%{transform:scale(1.15);color:var(--bad)}}
+.ohand{position:absolute;z-index:4;top:6px;left:50%;transform:translateX(-50%);display:flex;align-items:center;
+  height:44px;padding:0 10px;border-radius:12px;background:#0b0e1dc0;border:1px solid #2a3368;min-width:90px;justify-content:center}
+.ohand img{width:26px;height:38px;border-radius:3px;margin-left:-14px;box-shadow:0 1px 3px #000}
+.ohand img:first-child{margin-left:0}
+.ohand span{margin-left:8px;font-weight:700;font-size:13px;color:var(--tx2)}
+.phases{display:flex;gap:4px;padding:5px calc(var(--sr) + 6px) 5px calc(var(--sl) + 6px);background:#0b0e1d;border-top:1px solid #1d2444;flex:none;align-items:center}
+.phases button{flex:1;min-height:34px;padding:0;font-size:13px;font-weight:700;border-radius:9px;background:#141935;color:var(--tx3)}
+.phases button.on{background:linear-gradient(135deg,#5865f2,#8b5cf6);color:#fff;border-color:transparent}
+.phases .end{flex:1.6;background:#2b2210;border-color:#6b5520;color:var(--gold)}
+.hand{flex:none;height:calc(112px + var(--sb));padding:8px calc(var(--sr) + 8px) var(--sb) calc(var(--sl) + 8px);
+  background:linear-gradient(#0e1224,#070912);border-top:1px solid #1d2444;display:flex;gap:6px;overflow-x:auto;
+  touch-action:pan-x;overscroll-behavior:contain;align-items:flex-start;scrollbar-width:none;position:relative}
+.hand::-webkit-scrollbar{display:none}
+.hand.hov{box-shadow:inset 0 0 0 2px var(--acc);background:#151b3a}
+.hc{flex:none;width:66px;height:96px;border-radius:5px;overflow:hidden;box-shadow:0 3px 8px #000b;position:relative;transition:transform .15s}
+.hc img{width:100%;height:100%;display:block;pointer-events:none}
+.hc.lift{opacity:.25}
+.hand .empty{color:var(--tx3);font-size:13px;margin:auto}
+.dghost{position:fixed;z-index:70;pointer-events:none;width:66px;height:96px;margin:-48px 0 0 -33px;border-radius:5px;overflow:hidden;
+  box-shadow:0 14px 30px #000c,0 0 0 2px #9fb0ff;transition:width .12s,height .12s}
+.dghost img{width:100%;height:100%}
+.fly{position:fixed;z-index:75;pointer-events:none;border-radius:5px;overflow:hidden;box-shadow:0 10px 24px #000c;
+  transition:transform .38s cubic-bezier(.3,.7,.2,1),opacity .38s}
+.fly img{width:100%;height:100%;display:block}
+.mode-pill{position:absolute;z-index:6;left:50%;transform:translateX(-50%);bottom:10px;background:#5865f2;color:#fff;
+  padding:8px 14px;border-radius:20px;font-weight:700;font-size:14px;box-shadow:0 6px 20px #000a;display:flex;gap:10px;align-items:center}
+.mode-pill button{min-height:30px;background:#fff3;border:0;border-radius:14px;font-size:13px}
+/* Look mode */
+.look{position:absolute;inset:0;z-index:6;pointer-events:none}
+.look > *{pointer-events:auto}
+.joy{position:absolute;left:18px;bottom:58px;width:124px;height:124px;border-radius:50%;
+  background:radial-gradient(circle,#ffffff14,#ffffff08);border:2px solid #ffffff30;touch-action:none}
+.joy .knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#a9b4ff,#5865f2);box-shadow:0 4px 14px #000a}
+.lookctl{position:absolute;right:12px;bottom:14px;display:flex;flex-direction:column;gap:6px;align-items:stretch;width:150px;
+  background:#0b0e1dd8;border:1px solid #2a3368;border-radius:14px;padding:8px}
+.lookctl label{font-size:11px;color:var(--tx2);display:flex;flex-direction:column}
+.looktag{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:#0b0e1dd8;border:1px solid var(--acc);
+  border-radius:14px;padding:5px 12px;font-size:12px;font-weight:700;color:var(--acc)}
+.side-log{display:none}
+@media (min-width:900px) and (min-height:500px){
+  #scr-duel .dmain{flex-direction:row}
+  .side-log{display:flex;flex-direction:column;width:300px;border-left:1px solid #1d2444;background:#0a0d1b;flex:none}
+  .side-log .scroll{padding:8px}
+  .hand{height:calc(150px + var(--sb))} .hc{width:92px;height:134px}
+}
+.dmain{flex:1;display:flex;flex-direction:column;min-height:0}
+.dcol{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
+.logl{padding:7px 9px;border-radius:9px;font-size:13px;display:flex;gap:8px;align-items:baseline;border:1px solid transparent}
+.logl .n{color:var(--tx3);font-size:11px;min-width:26px;text-align:right;font-variant-numeric:tabular-nums}
+.logl.cur{background:#5865f233;border-color:#5865f2}
+.logl.fut{opacity:.4}
+/* Creator */
+.creator{display:flex;gap:14px;flex-wrap:wrap}
+.creator .pv{flex:1 1 100%;display:flex;gap:12px;align-items:flex-start}
+.creator .pv canvas{width:150px;flex:none;border-radius:10px;box-shadow:0 6px 24px #000a}
+.creator .pv .col{flex:1;margin-top:0 !important}
+@media (min-width:760px){.creator .pv{flex:0 0 240px;flex-direction:column;position:sticky;top:0}.creator .pv canvas{width:240px}}
+.creator .fm{flex:1;min-width:250px;display:flex;flex-direction:column;gap:10px}
+.arrows{display:grid;grid-template-columns:repeat(3,44px);gap:4px}
+.arrows button{min-height:44px;padding:0;font-size:18px}
+.arrows .c{visibility:hidden}
+.crop{position:relative;width:min(320px,80vw);margin:0 auto;overflow:hidden;border-radius:8px;background:#000;touch-action:none;outline:2px solid var(--acc)}
+.crop img{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none;max-width:none}
+.stat-row{display:flex;gap:8px} .stat-row>*{flex:1}
+.counts{display:flex;gap:6px;font-size:13px}
+.counts span{padding:3px 8px;border-radius:8px;background:var(--bg1);border:1px solid var(--line)}
+.split{display:flex;flex-direction:column;flex:1;min-height:0}
+.split .top{flex:1 1 50%;min-height:0;display:flex;flex-direction:column;border-bottom:1px solid var(--line)}
+.split .bot{flex:1 1 50%;min-height:0;display:flex;flex-direction:column}
+@media (min-width:900px){.split{flex-direction:row}.split .top{border-bottom:0;border-right:1px solid var(--line)}}
+.kp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.kp button{min-height:50px;font-size:19px;font-weight:700}
+.lpdisp{text-align:center;font-size:40px;font-weight:800;font-variant-numeric:tabular-nums;margin:4px 0}
+.lpdisp small{display:block;font-size:14px;color:var(--tx2);font-weight:600}
+.creator .pv .col{min-width:0}
+.creator .seg button{white-space:normal;line-height:1.1;padding:2px 4px}
+
+</style>
+</head>
+<body>
+<div class="app">
+  <section class="screen show" id="scr-title"></section>
+  <section class="screen" id="scr-decks"></section>
+  <section class="screen" id="scr-builder"></section>
+  <section class="screen" id="scr-cards"></section>
+  <section class="screen" id="scr-editor"></section>
+  <section class="screen" id="scr-settings"></section>
+  <section class="screen" id="scr-duel"></section>
+</div>
+<script>
+'use strict';
+/* ===== Utilities ===== */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const clone = o => JSON.parse(JSON.stringify(o));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function h(html) { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; }
+function shuffleArr(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function toast(msg) { $$('.toast').forEach(t => t.remove()); const t = h(`<div class="toast">${esc(msg)}</div>`); document.body.append(t); setTimeout(() => t.remove(), 2300); }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* ===== Storage (IndexedDB) ===== */
+const DB = {
+  db: null,
+  open() {
+    return new Promise((res, rej) => {
+      const rq = indexedDB.open('duelsim', 1);
+      rq.onupgradeneeded = () => {
+        const d = rq.result;
+        for (const s of ['cards', 'decks', 'duels', 'snaps', 'kv']) if (!d.objectStoreNames.contains(s)) d.createObjectStore(s);
+      };
+      rq.onsuccess = () => { this.db = rq.result; res(); };
+      rq.onerror = () => rej(rq.error);
+    });
+  },
+  tx(store, mode, fn) {
+    return new Promise((res, rej) => {
+      const t = this.db.transaction(store, mode); const s = t.objectStore(store); let out;
+      const r = fn(s); if (r) r.onsuccess = () => { out = r.result; };
+      t.oncomplete = () => res(out); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
+    });
+  },
+  get(store, k) { return this.tx(store, 'readonly', s => s.get(k)); },
+  put(store, k, v) { return this.tx(store, 'readwrite', s => s.put(v, k)); },
+  del(store, k) { return this.tx(store, 'readwrite', s => s.delete(k)); },
+  all(store) { return this.tx(store, 'readonly', s => s.getAll()); },
+  keys(store) { return this.tx(store, 'readonly', s => s.getAllKeys()); },
+  range(store, lo, hi) { return this.tx(store, 'readonly', s => s.getAll(IDBKeyRange.bound(lo, hi))); },
+  delRange(store, lo, hi) { return this.tx(store, 'readwrite', s => s.delete(IDBKeyRange.bound(lo, hi))); },
+  putMany(store, entries) { return this.tx(store, 'readwrite', s => { for (const [k, v] of entries) s.put(v, k); }); },
+  clear(store) { return this.tx(store, 'readwrite', s => s.clear()); },
+};
+
+/* ===== App data in memory ===== */
+const Lib = { cards: new Map(), decks: new Map() };
+const Settings = {
+  autoFlip: true, snap: true, anim: true, lp: 8000, handSize: 5, lastDuel: null, seeded: false,
+};
+async function loadAll() {
+  const s = await DB.get('kv', 'settings'); if (s) Object.assign(Settings, s);
+  for (const c of await DB.all('cards')) Lib.cards.set(c.id, c);
+  for (const d of await DB.all('decks')) Lib.decks.set(d.id, d);
+}
+function saveSettings() { return DB.put('kv', 'settings', { ...Settings }); }
+async function saveCard(c) { c.updated = Date.now(); Lib.cards.set(c.id, c); Faces.drop(c.id); await DB.put('cards', c.id, c); }
+async function deleteCard(id) { Lib.cards.delete(id); Faces.drop(id); await DB.del('cards', id); }
+async function saveDeck(d) { d.updated = Date.now(); Lib.decks.set(d.id, d); await DB.put('decks', d.id, d); }
+async function deleteDeck(id) { Lib.decks.delete(id); await DB.del('decks', id); }
+
+/* ===== Images ===== */
+function fileToImage(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file); const im = new Image();
+    im.onload = () => { res(im); setTimeout(() => URL.revokeObjectURL(url), 1000); };
+    im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('Could not read image')); };
+    im.src = url;
+  });
+}
+function srcToImage(src) { return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; }); }
+/* Shrink to fit maxW x maxH (cover crop optional) and return JPEG dataURL */
+function shrinkImage(im, maxW, maxH, crop) {
+  const c = document.createElement('canvas');
+  let sx = 0, sy = 0, sw = im.naturalWidth || im.width, sh = im.naturalHeight || im.height;
+  if (crop) ({ sx, sy, sw, sh } = crop);
+  let w = sw, hh = sh; const k = Math.min(1, maxW / w, maxH / hh); w = Math.round(w * k); hh = Math.round(hh * k);
+  if (crop && crop.outW) { w = crop.outW; hh = crop.outH; }
+  c.width = w; c.height = hh; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+  g.fillStyle = '#000'; g.fillRect(0, 0, w, hh);
+  g.drawImage(im, sx, sy, sw, sh, 0, 0, w, hh);
+  return c.toDataURL('image/jpeg', 0.85);
+}
+function pickFiles(accept, multiple) {
+  return new Promise(res => {
+    const i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.multiple = !!multiple;
+    i.style.display = 'none'; document.body.append(i);
+    i.onchange = () => { res([...i.files]); i.remove(); };
+    i.click();
+  });
+}
+async function saveFile(name, text) {
+  const file = new File([text], name, { type: 'application/json' });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; }
+  } catch (e) { if (e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name;
+  document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+}
+const readText = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsText(f); });
+
+/* ===== Overlays ===== */
+const UI = {
+  stack: [],
+  sheet(html, opts = {}) {
+    const v = h(`<div class="veil ${opts.center ? 'center' : ''}"><div class="sheet">${opts.center ? '' : '<div class="grab"></div>'}${html}</div></div>`);
+    v.addEventListener('pointerdown', e => { if (e.target === v) { v._downOnVeil = true; } });
+    v.addEventListener('click', e => { if (e.target === v && v._downOnVeil && !opts.modal) UI.close(v); v._downOnVeil = false; });
+    document.body.append(v); this.stack.push(v); v._onclose = opts.onclose;
+    return v;
+  },
+  close(v) {
+    v = v || this.stack[this.stack.length - 1]; if (!v) return;
+    this.stack = this.stack.filter(x => x !== v); v.remove(); v._onclose && v._onclose();
+  },
+  closeAll() { while (this.stack.length) this.close(); },
+  confirm(msg, ok = 'OK', danger) {
+    return new Promise(res => {
+      const v = this.sheet(`<div class="hd"><b>${esc(msg)}</b></div><div class="row" style="justify-content:flex-end;margin-top:8px">
+        <button class="ghost" data-a="no">Cancel</button><button class="${danger ? 'danger' : 'pri'}" data-a="yes">${esc(ok)}</button></div>`,
+        { center: true, onclose: () => res(false) });
+      v.addEventListener('click', e => { const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return; v._onclose = null; UI.close(v); res(a === 'yes'); });
+    });
+  },
+  prompt(title, value = '', opts = {}) {
+    return new Promise(res => {
+      const v = this.sheet(`<div class="hd"><b>${esc(title)}</b></div>
+        ${opts.multi ? `<textarea id="pv">${esc(value)}</textarea>` : `<input id="pv" ${opts.num ? 'inputmode="numeric" type="text"' : ''} value="${esc(value)}">`}
+        <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="ghost" data-a="no">Cancel</button><button class="pri" data-a="yes">${esc(opts.ok || 'OK')}</button></div>`,
+        { center: true, onclose: () => res(null) });
+      const inp = $('#pv', v); setTimeout(() => { inp.focus(); if (!opts.multi) inp.select(); }, 60);
+      const done = ok => { v._onclose = null; UI.close(v); res(ok ? inp.value : null); };
+      v.addEventListener('click', e => { const a = e.target.closest('[data-a]')?.dataset.a; if (a) done(a === 'yes'); });
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !opts.multi) done(true); });
+    });
+  },
+  choose(title, options) {
+    return new Promise(res => {
+      const v = this.sheet(`<div class="hd"><b>${esc(title)}</b></div><div class="col">${options.map((o, i) =>
+        `<button data-i="${i}" class="${o.cls || ''}">${esc(o.label)}</button>`).join('')}</div>`, { onclose: () => res(null) });
+      v.addEventListener('click', e => { const i = e.target.closest('[data-i]')?.dataset.i; if (i == null) return; v._onclose = null; UI.close(v); res(options[+i].value); });
+    });
+  },
+};
+
+/* Stop iOS page zoom / bounce everywhere */
+['gesturestart', 'gesturechange', 'gestureend'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
+document.addEventListener('touchmove', e => {
+  if (e.touches.length > 1) { e.preventDefault(); return; }
+  if (!e.target.closest('.scroll,.body,.vt,.hand,.chips,textarea,input,select')) e.preventDefault();
+}, { passive: false });
+document.addEventListener('contextmenu', e => { if (!e.target.closest('input,textarea')) e.preventDefault(); });
+document.addEventListener('dblclick', e => e.preventDefault());
+
+/* ===== Card model helpers ===== */
+const FRAMES = {
+  normal: { label: 'Normal', c1: '#d9b45a', c2: '#a8822c' },
+  effect: { label: 'Effect', c1: '#e08540', c2: '#a9521c' },
+  ritual: { label: 'Ritual', c1: '#5a8be0', c2: '#2c55a8' },
+  fusion: { label: 'Fusion', c1: '#a46ad0', c2: '#6c3a92' },
+  synchro: { label: 'Synchro', c1: '#eceff5', c2: '#a9b0bf' },
+  xyz: { label: 'Xyz', c1: '#3a3b44', c2: '#141519' },
+  link: { label: 'Link', c1: '#3a78c8', c2: '#1b3f80' },
+  token: { label: 'Token', c1: '#a2a7b2', c2: '#676c78' },
+  spell: { label: 'Spell', c1: '#2bb39b', c2: '#13715f' },
+  trap: { label: 'Trap', c1: '#c9508e', c2: '#7f2556' },
+};
+const ATTRS = {
+  LIGHT: '#e7c93a', DARK: '#6b3fa0', FIRE: '#e0442c', WATER: '#2a7fe0', WIND: '#3fb36a', EARTH: '#8a6a3a', DIVINE: '#c89b2a',
+};
+const SPELL_TYPES = ['Normal', 'Quick-Play', 'Continuous', 'Field', 'Equip', 'Ritual'];
+const TRAP_TYPES = ['Normal', 'Continuous', 'Counter'];
+const ARROW_DIRS = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]; // TL T TR L R BL B BR
+const ARROW_GLYPH = ['↖', '↑', '↗', '←', '→', '↙', '↓', '↘'];
+const isMonster = c => c && !['spell', 'trap'].includes(c.frame);
+const isExtraType = c => c && ['fusion', 'synchro', 'xyz', 'link'].includes(c.frame);
+const isST = c => c && ['spell', 'trap'].includes(c.frame);
+function newCard() {
+  return { id: uid('c'), name: 'New Card', frame: 'effect', pend: false, attr: 'DARK', level: 4, race: 'Warrior', tuner: false,
+    text: '', pendText: '', pl: 1, pr: 1, atk: '1000', def: '1000', arrows: [0, 0, 0, 0, 0, 0, 0, 0], stype: 'Normal',
+    image: null, imageMode: 'art' };
+}
+function typeLine(c) {
+  if (isST(c)) return `${c.frame === 'spell' ? 'Spell' : 'Trap'} · ${c.stype || 'Normal'}`;
+  const parts = [c.race || 'Monster'];
+  if (['fusion', 'synchro', 'xyz', 'link', 'ritual'].includes(c.frame)) parts.push(FRAMES[c.frame].label);
+  if (c.pend) parts.push('Pendulum');
+  if (c.tuner) parts.push('Tuner');
+  if (c.frame === 'token') parts.push('Token');
+  else if (c.frame === 'normal') parts.push('Normal');
+  else parts.push('Effect');
+  return [...new Set(parts)].join(' / ');
+}
+function statLine(c, atkM = 0, defM = 0) {
+  if (!isMonster(c)) return '';
+  const a = num(c.atk), d = num(c.def);
+  const fa = a == null ? c.atk : a + atkM, fd = d == null ? c.def : d + defM;
+  return c.frame === 'link' ? `ATK ${fa} · LINK-${linkRating(c)}` : `ATK ${fa} · DEF ${fd}`;
+}
+const num = v => (v === '' || v == null || isNaN(+v)) ? null : +v;
+const linkRating = c => (c.arrows || []).filter(Boolean).length;
+
+/* ===== Card face rendering ===== */
+const CW = 420, CH = 612;
+function rr(g, x, y, w, hh, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + hh, r); g.arcTo(x + w, y + hh, x, y + hh, r); g.arcTo(x, y + hh, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function hashStr(s) { let x = 2166136261; for (const ch of String(s)) { x ^= ch.charCodeAt(0); x = Math.imul(x, 16777619); } return x >>> 0; }
+function rng(seed) { let a = seed || 1; return () => { a ^= a << 13; a ^= a >>> 17; a ^= a << 5; return ((a >>> 0) % 100000) / 100000; }; }
+function fitText(g, text, maxW, size, weight = '700', min = 12) {
+  let s = size; do { g.font = `${weight} ${s}px -apple-system,Segoe UI,Roboto,sans-serif`; if (g.measureText(text).width <= maxW) break; s -= 1; } while (s > min);
+  return s;
+}
+function wrapLines(g, text, maxW) {
+  const out = [];
+  for (const para of String(text || '').split('\n')) {
+    const words = para.split(/(\s+)/); let line = '';
+    for (const w of words) {
+      const t = line + w;
+      if (g.measureText(t).width > maxW && line.trim()) { out.push(line.trimEnd()); line = w.trimStart(); }
+      else line = t;
+      while (g.measureText(line).width > maxW && line.length > 1) { // very long word
+        let k = line.length; while (k > 1 && g.measureText(line.slice(0, k)).width > maxW) k--;
+        out.push(line.slice(0, k)); line = line.slice(k);
+      }
+    }
+    out.push(line.trimEnd());
+  }
+  return out;
+}
+function drawTextBox(g, text, x, y, w, hh, maxSize = 17, color = '#1b1b1b', italic = false) {
+  let s = maxSize, lines;
+  for (; s >= 7; s -= 0.5) {
+    g.font = `${italic ? 'italic ' : ''}500 ${s}px -apple-system,Segoe UI,Roboto,sans-serif`;
+    lines = wrapLines(g, text, w);
+    if (lines.length * s * 1.18 <= hh) break;
+  }
+  g.fillStyle = color; g.textBaseline = 'top';
+  lines.forEach((l, i) => { if ((i + 1) * s * 1.18 <= hh + s * 0.2) g.fillText(l, x, y + i * s * 1.18); });
+}
+function drawStar(g, cx, cy, r, fill) {
+  g.beginPath();
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr2 = i % 2 ? r * 0.45 : r; g.lineTo(cx + Math.cos(a) * rr2, cy + Math.sin(a) * rr2); }
+  g.closePath(); g.fillStyle = fill; g.fill();
+}
+function drawAttr(g, c, cx, cy, r) {
+  const col = isST(c) ? FRAMES[c.frame].c1 : (ATTRS[c.attr] || '#777');
+  const gr = g.createRadialGradient(cx - r * .3, cy - r * .3, 2, cx, cy, r);
+  gr.addColorStop(0, '#fff8'); gr.addColorStop(.35, col); gr.addColorStop(1, shade(col, -0.4));
+  g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fillStyle = gr; g.fill(); g.lineWidth = 2.5; g.strokeStyle = '#000a'; g.stroke();
+  g.fillStyle = '#fff'; g.strokeStyle = '#fff'; g.lineWidth = 3;
+  const a = isST(c) ? (c.frame === 'spell' ? 'SP' : 'TR') : c.attr;
+  g.save(); g.translate(cx, cy); const k = r / 22;
+  g.scale(k, k);
+  switch (a) {
+    case 'LIGHT': g.beginPath(); g.arc(0, 0, 6, 0, 7); g.fill(); for (let i = 0; i < 8; i++) { const an = i * Math.PI / 4; g.beginPath(); g.moveTo(Math.cos(an) * 9, Math.sin(an) * 9); g.lineTo(Math.cos(an) * 14, Math.sin(an) * 14); g.stroke(); } break;
+    case 'DARK': g.beginPath(); g.arc(0, 0, 12, 0, 7); g.fill(); g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.arc(5, -4, 10, 0, 7); g.fill(); g.globalCompositeOperation = 'source-over'; break;
+    case 'FIRE': g.beginPath(); g.moveTo(0, -14); g.bezierCurveTo(10, -4, 11, 4, 8, 9); g.arc(0, 6, 8, 0.4, Math.PI - 0.4); g.bezierCurveTo(-11, 4, -6, -4, 0, -14); g.fill(); break;
+    case 'WATER': g.beginPath(); g.moveTo(0, -14); g.bezierCurveTo(9, -2, 10, 4, 10, 6); g.arc(0, 6, 10, 0, Math.PI); g.bezierCurveTo(-10, 4, -9, -2, 0, -14); g.fill(); break;
+    case 'WIND': g.lineCap = 'round'; for (const yy of [-7, 0, 7]) { g.beginPath(); g.moveTo(-12, yy); g.quadraticCurveTo(0, yy - 6, 8, yy); g.quadraticCurveTo(13, yy + 3, 8, yy + 5); g.stroke(); } break;
+    case 'EARTH': g.beginPath(); g.moveTo(-14, 10); g.lineTo(-4, -8); g.lineTo(2, 2); g.lineTo(6, -3); g.lineTo(14, 10); g.closePath(); g.fill(); break;
+    case 'DIVINE': drawStar(g, 0, 0, 14, '#fff'); break;
+    case 'SP': drawStar(g, -3, 2, 9, '#fff'); drawStar(g, 7, -7, 5, '#fff'); break;
+    case 'TR': g.font = '900 24px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('!', 0, 1); break;
+  }
+  g.restore();
+}
+function shade(hex, k) {
+  const n = parseInt(hex.slice(1), 16); let r = n >> 16, gg = (n >> 8) & 255, b = n & 255;
+  const f = v => Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k);
+  return '#' + [f(r), f(gg), f(b)].map(v => v.toString(16).padStart(2, '0')).join('');
+}
+function drawProcArt(g, c, x, y, w, hh) {
+  const R = rng(hashStr(c.name + c.frame + (c.attr || '')));
+  const base = isST(c) ? FRAMES[c.frame].c1 : (ATTRS[c.attr] || '#556');
+  const gr = g.createLinearGradient(x, y, x + w, y + hh);
+  gr.addColorStop(0, shade(base, -0.65)); gr.addColorStop(.5, shade(base, -0.25)); gr.addColorStop(1, shade(base, -0.75));
+  g.fillStyle = gr; g.fillRect(x, y, w, hh);
+  g.save(); g.beginPath(); g.rect(x, y, w, hh); g.clip();
+  const cx = x + w * (0.35 + R() * 0.3), cy = y + hh * (0.35 + R() * 0.3);
+  for (let i = 0; i < 9; i++) {
+    g.globalAlpha = 0.07 + R() * 0.1; g.strokeStyle = '#fff'; g.lineWidth = 1 + R() * 3;
+    g.beginPath(); g.arc(cx, cy, 20 + i * (12 + R() * 14), 0, 7); g.stroke();
+  }
+  for (let i = 0; i < 14; i++) {
+    g.globalAlpha = 0.05 + R() * 0.12; g.fillStyle = R() > .5 ? '#fff' : shade(base, 0.4);
+    const an = R() * 7, d = R() * w * 0.6, s = 10 + R() * 50, sides = 3 + Math.floor(R() * 4);
+    g.beginPath(); for (let k = 0; k < sides; k++) { const a2 = an + k * 2 * Math.PI / sides; g.lineTo(cx + Math.cos(an) * d + Math.cos(a2) * s, cy + Math.sin(an) * d + Math.sin(a2) * s); }
+    g.closePath(); g.fill();
+  }
+  g.globalAlpha = 1;
+  const glow = g.createRadialGradient(cx, cy, 0, cx, cy, w * 0.45);
+  glow.addColorStop(0, shade(base, 0.6) + 'cc'); glow.addColorStop(1, '#0000');
+  g.fillStyle = glow; g.fillRect(x, y, w, hh);
+  // central emblem
+  g.translate(cx, cy); g.rotate(R() * Math.PI);
+  const pts = 4 + Math.floor(R() * 5), r1 = 26 + R() * 20;
+  g.beginPath(); for (let k = 0; k < pts * 2; k++) { const a2 = k * Math.PI / pts, rr2 = k % 2 ? r1 * 0.42 : r1; g.lineTo(Math.cos(a2) * rr2, Math.sin(a2) * rr2); }
+  g.closePath(); g.fillStyle = '#ffffffd0'; g.shadowColor = shade(base, 0.5); g.shadowBlur = 24; g.fill();
+  g.restore();
+}
+async function renderCardCanvas(c, W = 300, extra) {
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = Math.round(W * CH / CW);
+  const g = cv.getContext('2d'); const k = W / CW; g.scale(k, k);
+  let img = null;
+  if (c.image) { try { img = await srcToImage(c.image); } catch (e) { img = null; } }
+  if (img && c.imageMode === 'full') {
+    const s = Math.max(CW / img.width, CH / img.height);
+    g.drawImage(img, (CW - img.width * s) / 2, (CH - img.height * s) / 2, img.width * s, img.height * s);
+    return cv;
+  }
+  const F = FRAMES[c.frame] || FRAMES.effect;
+  // outer
+  rr(g, 0, 0, CW, CH, 18); g.fillStyle = '#111217'; g.fill();
+  const fg = g.createLinearGradient(0, 0, CW, CH); fg.addColorStop(0, F.c1); fg.addColorStop(1, F.c2);
+  rr(g, 9, 9, CW - 18, CH - 18, 12); g.fillStyle = fg; g.fill();
+  if (c.pend) {
+    const pg = g.createLinearGradient(0, 300, 0, CH); pg.addColorStop(0, '#0000'); pg.addColorStop(.25, FRAMES.spell.c1); pg.addColorStop(1, FRAMES.spell.c2);
+    g.save(); rr(g, 9, 9, CW - 18, CH - 18, 12); g.clip(); g.fillStyle = pg; g.fillRect(0, 300, CW, CH); g.restore();
+  }
+  // texture
+  g.save(); rr(g, 9, 9, CW - 18, CH - 18, 12); g.clip(); g.globalAlpha = .08; g.strokeStyle = '#fff';
+  for (let i = -CH; i < CW; i += 14) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + CH, CH); g.stroke(); }
+  g.restore();
+  const dark = ['xyz'].includes(c.frame);
+  // name bar
+  rr(g, 22, 22, CW - 44, 50, 8); g.fillStyle = dark ? '#ffffff14' : '#00000030'; g.fill();
+  g.lineWidth = 2; g.strokeStyle = '#0006'; g.stroke();
+  g.fillStyle = dark || ['link', 'xyz', 'fusion', 'ritual', 'spell', 'trap'].includes(c.frame) ? '#fff' : '#161616';
+  if (c.frame === 'synchro' || c.frame === 'token' || c.frame === 'normal' || c.frame === 'effect') g.fillStyle = '#161616';
+  g.textBaseline = 'middle'; g.textAlign = 'left';
+  fitText(g, c.name || '', CW - 44 - 70, 30, '800', 12);
+  g.fillText(c.name || '', 34, 48);
+  drawAttr(g, c, CW - 47, 47, 20);
+  // level row / spell type
+  if (isST(c)) {
+    g.font = '700 19px -apple-system,Segoe UI,sans-serif'; g.textAlign = 'right'; g.fillStyle = '#fff';
+    g.fillText(`[ ${c.frame === 'spell' ? 'Spell' : 'Trap'} · ${c.stype || 'Normal'} ]`, CW - 30, 94);
+  } else if (c.frame !== 'link') {
+    const n = clamp(+c.level || 0, 0, 13); const r = 12, gap = 27;
+    const xyz = c.frame === 'xyz';
+    for (let i = 0; i < n; i++) {
+      const cx = xyz ? 36 + i * gap : CW - 36 - i * gap;
+      g.beginPath(); g.arc(cx, 94, r, 0, 7);
+      const sg = g.createRadialGradient(cx - 4, 90, 1, cx, 94, r);
+      sg.addColorStop(0, xyz ? '#666' : '#ffd36b'); sg.addColorStop(1, xyz ? '#000' : '#c2410c');
+      g.fillStyle = sg; g.fill(); g.lineWidth = 1.5; g.strokeStyle = '#0008'; g.stroke();
+      drawStar(g, cx, 94.5, 8, xyz ? '#f2c94c' : '#fff6d0');
+    }
+  }
+  // art box
+  const pend = c.pend;
+  const ax = pend ? 26 : 50, ay = 116, aw = pend ? CW - 52 : CW - 100, ah = pend ? 270 : CW - 100;
+  g.fillStyle = '#0008'; g.fillRect(ax - 5, ay - 5, aw + 10, ah + 10);
+  if (img) {
+    const s = Math.max(aw / img.width, ah / img.height);
+    g.save(); g.beginPath(); g.rect(ax, ay, aw, ah); g.clip();
+    g.drawImage(img, ax + (aw - img.width * s) / 2, ay + (ah - img.height * s) / 2, img.width * s, img.height * s); g.restore();
+  } else drawProcArt(g, c, ax, ay, aw, ah);
+  g.lineWidth = 3; g.strokeStyle = '#0009'; g.strokeRect(ax, ay, aw, ah);
+  // link arrows
+  if (c.frame === 'link') {
+    const ar = c.arrows || [];
+    const pos = [[ax, ay, 225], [ax + aw / 2, ay - 2, 270], [ax + aw, ay, 315], [ax - 2, ay + ah / 2, 180], [ax + aw + 2, ay + ah / 2, 0], [ax, ay + ah, 135], [ax + aw / 2, ay + ah + 2, 90], [ax + aw, ay + ah, 45]];
+    pos.forEach(([x, y, deg], i) => {
+      g.save(); g.translate(x, y); g.rotate(deg * Math.PI / 180);
+      g.beginPath(); g.moveTo(14, 0); g.lineTo(-6, -15); g.lineTo(-6, 15); g.closePath();
+      g.fillStyle = ar[i] ? '#ff3b3b' : '#3b2323'; g.shadowColor = ar[i] ? '#ff3b3b' : '#0000'; g.shadowBlur = ar[i] ? 12 : 0;
+      g.fill(); g.lineWidth = 2; g.strokeStyle = '#000'; g.stroke(); g.restore();
+    });
+  }
+  // pendulum box
+  let ty = ay + ah + 14;
+  if (pend) {
+    const py = ty - 4, ph = 70;
+    g.fillStyle = '#e9f3ef'; g.fillRect(26, py, CW - 52, ph);
+    g.strokeStyle = '#0007'; g.lineWidth = 2; g.strokeRect(26, py, CW - 52, ph);
+    g.fillStyle = '#18324f'; g.font = '800 15px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('◀', 46, py + 18); g.fillText('▶', CW - 46, py + 18);
+    g.font = '800 26px sans-serif'; g.fillText(String(c.pl ?? ''), 46, py + 46); g.fillText(String(c.pr ?? ''), CW - 46, py + 46);
+    g.textAlign = 'left'; drawTextBox(g, c.pendText || '', 70, py + 6, CW - 140, ph - 10, 14);
+    ty = py + ph + 8;
+  }
+  // text box
+  const tbx = 26, tbw = CW - 52, tbh = CH - 26 - ty;
+  g.fillStyle = isST(c) ? '#eef5f3' : '#f3ead2'; if (c.frame === 'trap') g.fillStyle = '#f6eef2';
+  g.fillRect(tbx, ty, tbw, tbh); g.strokeStyle = '#0007'; g.lineWidth = 2; g.strokeRect(tbx, ty, tbw, tbh);
+  g.textAlign = 'left'; g.textBaseline = 'top';
+  let iy = ty + 8;
+  if (isMonster(c)) {
+    g.font = '800 16px -apple-system,Segoe UI,sans-serif'; g.fillStyle = '#111';
+    fitText(g, `[ ${typeLine(c)} ]`, tbw - 20, 16, '800', 10); g.fillText(`[ ${typeLine(c)} ]`, tbx + 10, iy); iy += 22;
+  }
+  const statH = isMonster(c) ? 30 : 0;
+  drawTextBox(g, c.text || '', tbx + 10, iy, tbw - 20, ty + tbh - iy - statH - 4, 17, '#161616', c.frame === 'normal');
+  if (isMonster(c)) {
+    g.strokeStyle = '#0006'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(tbx + 10, ty + tbh - 30); g.lineTo(tbx + tbw - 10, ty + tbh - 30); g.stroke();
+    g.font = '800 19px -apple-system,Segoe UI,sans-serif'; g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillStyle = '#111';
+    const s = c.frame === 'link' ? `ATK/${c.atk ?? ''}   LINK-${linkRating(c)}` : `ATK/${c.atk ?? ''}   DEF/${c.def ?? ''}`;
+    g.fillText(s, tbx + tbw - 10, ty + tbh - 15);
+  }
+  return cv;
+}
+function renderBack(W = 300) {
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = Math.round(W * CH / CW);
+  const g = cv.getContext('2d'); g.scale(W / CW, W / CW);
+  rr(g, 0, 0, CW, CH, 18); g.fillStyle = '#0c0b14'; g.fill();
+  rr(g, 12, 12, CW - 24, CH - 24, 12); g.save(); g.clip();
+  const bg = g.createRadialGradient(CW / 2, CH / 2, 10, CW / 2, CH / 2, CH * 0.6);
+  bg.addColorStop(0, '#5b3fd6'); bg.addColorStop(.35, '#2a1f72'); bg.addColorStop(1, '#0a0a24');
+  g.fillStyle = bg; g.fillRect(0, 0, CW, CH);
+  g.globalAlpha = .12; g.strokeStyle = '#b9a8ff'; g.lineWidth = 1.2;
+  for (let i = -CH; i < CW + CH; i += 18) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i - CH, CH); g.stroke(); g.beginPath(); g.moveTo(i - CH, 0); g.lineTo(i, CH); g.stroke(); }
+  g.globalAlpha = 1;
+  for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(CW / 2, CH / 2, 40 + i * 30, 0, 7); g.strokeStyle = `rgba(190,170,255,${0.5 - i * 0.07})`; g.lineWidth = i % 2 ? 1.5 : 3; g.stroke(); }
+  g.translate(CW / 2, CH / 2);
+  for (const [r, a, col] of [[120, 0, '#7c6cff55'], [96, Math.PI / 8, '#b8a8ffaa']]) {
+    g.save(); g.rotate(a); g.beginPath(); for (let k = 0; k < 16; k++) { const an = k * Math.PI / 8, rr2 = k % 2 ? r * .38 : r; g.lineTo(Math.cos(an) * rr2, Math.sin(an) * rr2); }
+    g.closePath(); g.fillStyle = col; g.fill(); g.restore();
+  }
+  g.beginPath(); g.arc(0, 0, 26, 0, 7); const cg = g.createRadialGradient(-6, -6, 2, 0, 0, 26); cg.addColorStop(0, '#fff'); cg.addColorStop(1, '#8f7bff');
+  g.fillStyle = cg; g.shadowColor = '#b9a8ff'; g.shadowBlur = 30; g.fill();
+  g.restore();
+  rr(g, 12, 12, CW - 24, CH - 24, 12); g.strokeStyle = '#8f7bff'; g.lineWidth = 3; g.stroke();
+  return cv;
+}
+
+/* Cache of rendered faces (data URLs). key = card id (+ token key) */
+const Faces = {
+  small: new Map(), big: new Map(), pending: new Map(), back: null, backBig: null,
+  drop(id) { this.small.delete(id); this.big.delete(id); },
+  getBack() { if (!this.back) this.back = renderBack(240).toDataURL('image/jpeg', .85); return this.back; },
+  getBackBig() { if (!this.backBig) this.backBig = renderBack(600).toDataURL('image/jpeg', .9); return this.backBig; },
+  key(c) { return c.id; },
+  /* returns cached URL or null; triggers render and calls back */
+  async ensure(c, big) {
+    const m = big ? this.big : this.small, k = this.key(c) + (big ? ':b' : '');
+    if (m.has(c.id)) return m.get(c.id);
+    if (this.pending.has(k)) return this.pending.get(k);
+    const p = (async () => {
+      if (!big && c.image && c.imageMode === 'full') { m.set(c.id, c.image); return c.image; }
+      const cv = await renderCardCanvas(c, big ? 600 : 300);
+      const u = cv.toDataURL('image/jpeg', big ? .9 : .82); m.set(c.id, u); this.pending.delete(k); return u;
+    })();
+    this.pending.set(k, p); return p;
+  },
+  sync(c) { return this.small.get(c.id) || null; },
+};
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+/* Set an <img> to a card face, rendering async if needed */
+function setFace(img, c, big) {
+  if (!c) { img.src = Faces.getBack(); return; }
+  const m = big ? Faces.big : Faces.small;
+  const u = m.get(c.id); if (u) { if (img.src !== u) img.src = u; return; }
+  if (img.dataset.want !== c.id) img.src = BLANK; img.dataset.want = c.id;
+  Faces.ensure(c, big).then(u2 => { if (img.dataset.want === c.id) img.src = u2; });
+}
+
+/* ===== Original preset cards (no official names, art or logos) ===== */
+const PRESETS = [
+  ['p-wisp', { name: 'Lumen Wisp', frame: 'effect', attr: 'LIGHT', level: 1, race: 'Fairy', atk: '300', def: '200', text: 'If this card is sent to the GY: You can add 1 Level 4 or lower LIGHT monster from your Deck to your hand. You can only use this effect of "Lumen Wisp" once per turn.' }],
+  ['p-squire', { name: 'Ember Squire', frame: 'effect', attr: 'FIRE', level: 4, race: 'Warrior', atk: '1800', def: '1200', text: 'If this card is Normal Summoned: You can Special Summon 1 Level 4 or lower FIRE monster from your hand.' }],
+  ['p-tide', { name: 'Tidecaller Scout', frame: 'effect', attr: 'WATER', level: 3, race: 'Aqua', atk: '1200', def: '1500', text: 'Once per turn: You can draw 1 card, then discard 1 card.' }],
+  ['p-gale', { name: 'Gale Harrier', frame: 'effect', attr: 'WIND', level: 4, race: 'Winged Beast', atk: '1600', def: '1000', text: 'This card can attack directly. If it does, it loses 800 ATK during damage calculation only.' }],
+  ['p-stone', { name: 'Stoneback Golem', frame: 'normal', attr: 'EARTH', level: 4, race: 'Rock', atk: '1000', def: '2000', text: 'A patient guardian carved from a mountain\'s spine. It has not moved in a thousand years, and does not intend to.' }],
+  ['p-lurker', { name: 'Umbral Lurker', frame: 'effect', attr: 'DARK', level: 4, race: 'Fiend', atk: '1700', def: '800', text: 'When this card destroys an opponent\'s monster by battle: Your opponent discards 1 random card.' }],
+  ['p-drake', { name: 'Prism Drake', frame: 'effect', attr: 'LIGHT', level: 7, race: 'Dragon', atk: '2500', def: '2000', text: 'You can Special Summon this card (from your hand) by banishing 2 monsters from your GY. You can only Special Summon "Prism Drake" once per turn this way.' }],
+  ['p-tyrant', { name: 'Cinder Tyrant', frame: 'normal', attr: 'FIRE', level: 8, race: 'Dinosaur', atk: '2800', def: '2200', text: 'Its footsteps leave the ground smouldering for days. Even volcanoes keep their distance.' }],
+  ['p-sage', { name: 'Clockwork Sage', frame: 'effect', pend: true, pl: 1, pr: 1, attr: 'LIGHT', level: 4, race: 'Spellcaster', atk: '1500', def: '1500', pendText: 'Once per turn: You can add 1 Spell from your Deck to your hand.', text: 'If this card is Pendulum Summoned: You can draw 1 card.' }],
+  ['p-warden', { name: 'Hourglass Warden', frame: 'effect', pend: true, pl: 8, pr: 8, attr: 'DARK', level: 6, race: 'Spellcaster', atk: '2200', def: '1800', pendText: 'You cannot Pendulum Summon monsters, except Spellcaster monsters.', text: 'Once per turn, during the End Phase: You can place 1 Pendulum Monster from your GY in your Pendulum Zone.' }],
+  ['p-gear', { name: 'Sparkling Gear', frame: 'effect', tuner: true, attr: 'EARTH', level: 2, race: 'Machine', atk: '800', def: '600', text: 'If you control a Machine monster: You can Special Summon this card from your hand.' }],
+  ['p-oracle', { name: 'Moonlit Oracle', frame: 'ritual', attr: 'LIGHT', level: 6, race: 'Spellcaster', atk: '2400', def: '2000', text: 'You can Ritual Summon this card with "Starlit Ritual". Once per turn: You can target 1 card on the field; return it to the hand.' }],
+  ['p-ritual', { name: 'Starlit Ritual', frame: 'spell', stype: 'Ritual', text: 'Used to Ritual Summon "Moonlit Oracle". You must also Tribute monsters from your hand or field whose total Levels equal 6 or more.' }],
+  ['p-wind2', { name: 'Second Wind', frame: 'spell', stype: 'Normal', text: 'Draw 2 cards, then discard 1 card.' }],
+  ['p-forge', { name: 'Forge Calling', frame: 'spell', stype: 'Quick-Play', text: 'Target 1 face-up monster you control; it gains 600 ATK until the end of this turn.' }],
+  ['p-arena', { name: 'Arena of Echoes', frame: 'spell', stype: 'Field', text: 'All monsters on the field gain 200 ATK. Once per turn: You can add 1 Level 4 monster from your GY to your hand.' }],
+  ['p-blade', { name: 'Gearbound Blade', frame: 'spell', stype: 'Equip', text: 'The equipped monster gains 500 ATK. If this card is sent to the GY: You can draw 1 card.' }],
+  ['p-merge', { name: 'Merge Rite', frame: 'spell', stype: 'Normal', text: 'Fusion Summon 1 Fusion Monster from your Extra Deck, using monsters from your hand or field as material.' }],
+  ['p-ward', { name: 'Reflective Ward', frame: 'trap', stype: 'Normal', text: 'When an opponent\'s monster declares an attack: Destroy that monster.' }],
+  ['p-vines', { name: 'Binding Vines', frame: 'trap', stype: 'Continuous', text: 'Activate by targeting 1 monster on the field; it cannot attack or change its battle position.' }],
+  ['p-pulse', { name: 'Nullifying Pulse', frame: 'trap', stype: 'Counter', text: 'When a Spell Card is activated: Negate the activation, and if you do, destroy it.' }],
+  ['p-paladin', { name: 'Twin Flame Paladin', frame: 'fusion', attr: 'FIRE', level: 7, race: 'Warrior', atk: '2600', def: '2100', text: '"Ember Squire" + 1 FIRE monster\nThis card can make a second attack during each Battle Phase.' }],
+  ['p-lancer', { name: 'Chrono Lancer', frame: 'synchro', attr: 'WIND', level: 6, race: 'Warrior', atk: '2400', def: '1800', text: '1 Tuner + 1+ non-Tuner monsters\nOnce per turn: You can target 1 card your opponent controls; return it to the hand.' }],
+  ['p-regent', { name: 'Abyss Regent', frame: 'xyz', attr: 'DARK', level: 4, race: 'Fiend', atk: '2500', def: '2000', text: '2 Level 4 monsters\nOnce per turn: You can detach 1 material from this card, then target 1 card on the field; destroy it.' }],
+  ['p-weaver', { name: 'Nexus Weaver', frame: 'link', attr: 'LIGHT', race: 'Cyberse', atk: '1500', arrows: [0, 0, 0, 0, 0, 1, 0, 1], text: '2 monsters\nIf this card is Link Summoned: You can add 1 Spell from your GY to your hand.' }],
+  ['p-bastion', { name: 'Aurora Bastion', frame: 'link', attr: 'LIGHT', race: 'Cyberse', atk: '2300', arrows: [0, 1, 0, 0, 0, 1, 0, 1], text: '2+ Effect Monsters\nMonsters this card points to cannot be destroyed by card effects.' }],
+  ['p-spark', { name: 'Spark Token', frame: 'token', attr: 'LIGHT', level: 1, race: 'Fairy', atk: '0', def: '0', text: 'Special Summoned by a card effect.' }],
+];
+const SAMPLE_DECK = {
+  id: 'd-sample', name: 'Sample Deck',
+  main: { 'p-wisp': 3, 'p-squire': 3, 'p-tide': 3, 'p-gale': 2, 'p-stone': 2, 'p-lurker': 3, 'p-drake': 2, 'p-tyrant': 1, 'p-sage': 2, 'p-warden': 2, 'p-gear': 3, 'p-oracle': 1,
+    'p-ritual': 1, 'p-wind2': 2, 'p-forge': 2, 'p-arena': 1, 'p-blade': 1, 'p-merge': 1, 'p-ward': 2, 'p-vines': 1, 'p-pulse': 2 },
+  extra: { 'p-paladin': 2, 'p-lancer': 2, 'p-regent': 2, 'p-weaver': 2, 'p-bastion': 1 },
+};
+async function seedPresets(force) {
+  const entries = [];
+  for (const [id, d] of PRESETS) {
+    if (!force && Lib.cards.has(id)) continue;
+    const c = Object.assign(newCard(), d, { id, preset: true, updated: Date.now() });
+    if (c.frame === 'link') c.def = '';
+    Lib.cards.set(id, c); entries.push([id, c]);
+  }
+  if (entries.length) await DB.putMany('cards', entries);
+  if (!Lib.decks.has(SAMPLE_DECK.id) || force) {
+    const exp = o => Object.entries(o).flatMap(([k, n]) => Array(n).fill(k));
+    await saveDeck({ id: SAMPLE_DECK.id, name: SAMPLE_DECK.name, main: exp(SAMPLE_DECK.main), extra: exp(SAMPLE_DECK.extra), side: [] });
+  }
+  Settings.seeded = true; await saveSettings();
+}
+
+/* ===== Table geometry ===== */
+const G = { CW: 100, CH: 146, PX: 124, PY: 164, ZW: 112, ZH: 156 };
+G.FW = G.PX * 7; G.FH = G.PY * 5; G.MID = G.FH / 2;
+const cellC = (col, row) => ({ x: col * G.PX + G.PX / 2, y: row * G.PY + G.PY / 2 });
+const PHASES = [['DP', 'Draw'], ['SP', 'Standby'], ['M1', 'Main 1'], ['BP', 'Battle'], ['M2', 'Main 2'], ['EP', 'End']];
+const PILES = { deck: 'Deck', extra: 'Extra Deck', gy: 'GY', ban: 'Banished' };
+/* Zones: kind m (monster), s (spell/trap), f (field), e (extra monster), pile */
+const ZONES = (() => {
+  const z = [];
+  for (const side of [0, 1]) {
+    const mr = side ? 1 : 3, sr = side ? 0 : 4;
+    for (let i = 0; i < 5; i++) {
+      const col = side ? 5 - i : 1 + i;
+      z.push({ id: `m${side}${i}`, kind: 'm', side, col, row: mr, label: '' });
+      z.push({ id: `s${side}${i}`, kind: 's', side, col, row: sr, label: (i === 0 || i === 4) ? 'P' : '', pend: i === 0 || i === 4 });
+    }
+    z.push({ id: `f${side}`, kind: 'f', side, col: side ? 6 : 0, row: mr, label: 'FIELD' });
+    z.push({ id: `extra${side}`, kind: 'pile', pile: 'extra', side, col: side ? 6 : 0, row: sr, label: 'EXTRA' });
+    z.push({ id: `gy${side}`, kind: 'pile', pile: 'gy', side, col: side ? 0 : 6, row: mr, label: 'GY' });
+    z.push({ id: `deck${side}`, kind: 'pile', pile: 'deck', side, col: side ? 0 : 6, row: sr, label: 'DECK' });
+    z.push({ id: `ban${side}`, kind: 'pile', pile: 'ban', side, col: side ? 0 : 6, row: 2, label: 'BANISH' });
+  }
+  z.push({ id: 'emz0', kind: 'e', side: -1, col: 2, row: 2, label: 'EX' });
+  z.push({ id: 'emz1', kind: 'e', side: -1, col: 4, row: 2, label: 'EX' });
+  for (const q of z) Object.assign(q, cellC(q.col, q.row));
+  return z;
+})();
+const zoneAt = (x, y, pad = 0) => ZONES.find(z => Math.abs(x - z.x) <= G.ZW / 2 + pad && Math.abs(y - z.y) <= G.ZH / 2 + pad);
+const sideOfY = y => y < G.MID ? 1 : 0;
+const normRot = r => ((r % 360) + 360) % 360;
+/* which player a table card faces: set on placement, changes only when it moves fully into the other player's rows */
+const faceOf = i => i.face ?? sideOfY(i.y);
+const baseRotI = i => faceOf(i) ? 180 : 0;
+function isDefInst(i) { const d = normRot(i.rot - baseRotI(i)); return (d > 45 && d < 135) || (d > 225 && d < 315); }
+const rowSide = y => y < G.MID - G.PY / 2 ? 1 : y > G.MID + G.PY / 2 ? 0 : -1;
+
+/* ===== Duel session (in memory) ===== */
+const D = { meta: null, snaps: [], hi: 0, view: 0 };
+const cur = () => D.snaps[D.hi];
+const MISSING = { id: 'missing', name: 'Missing card', frame: 'token', attr: 'DARK', level: 0, text: 'This card was deleted from your library.', atk: '?', def: '?' };
+const tokCache = new Map();
+function cardOf(inst) {
+  if (!inst) return MISSING;
+  if (inst.tok) {
+    const t = inst.tok; const id = 'tok:' + [t.name, t.atk, t.def, t.level, t.attr].join('|');
+    if (!tokCache.has(id)) tokCache.set(id, { id, frame: 'token', name: t.name, attr: t.attr, level: t.level, atk: String(t.atk), def: String(t.def), race: 'Token', text: '' });
+    return tokCache.get(id);
+  }
+  return Lib.cards.get(inst.c) || MISSING;
+}
+const nameOf = i => cardOf(i).name;
+const pname = side => side ? 'P2' : 'P1';
+
+function newInst(s, cid, owner, loc, extra = {}) {
+  const id = 'i' + (s.nid++);
+  s.inst[id] = Object.assign({ id, c: cid, owner, loc, ps: owner, x: 0, y: 0, rot: 0, fd: false, ctr: 0, am: 0, dm: 0, note: '', mats: [], eq: null, host: null }, extra);
+  return id;
+}
+function buildOpening(setup) {
+  const s = { v: 1, turn: 1, phase: 0, active: setup.first || 0, lp: [setup.lp, setup.lp], inst: {}, table: [], arrows: [], notes: '', nid: 1,
+    piles: [0, 1].map(() => ({ hand: [], deck: [], extra: [], gy: [], ban: [] })) };
+  [0, 1].forEach(side => {
+    const dk = setup.decks[side] && Lib.decks.get(setup.decks[side]); if (!dk) return;
+    for (const cid of shuffleArr([...dk.main])) s.piles[side].deck.push(newInst(s, cid, side, 'deck', { fd: true }));
+    const ex = [...dk.extra].sort((a, b) => (Lib.cards.get(a)?.frame || '').localeCompare(Lib.cards.get(b)?.frame || '') || (Lib.cards.get(a)?.name || '').localeCompare(Lib.cards.get(b)?.name || ''));
+    for (const cid of ex) s.piles[side].extra.push(newInst(s, cid, side, 'extra', { fd: true }));
+    for (let k = 0; k < setup.hand && s.piles[side].deck.length; k++) { const id = s.piles[side].deck.shift(); Object.assign(s.inst[id], { loc: 'hand', fd: false }); s.piles[side].hand.push(id); }
+  });
+  return s;
+}
+
+/* Remove instance from wherever it is. Materials of a leaving Xyz go to owner's GY. */
+function detach(s, id, keepMats) {
+  const i = s.inst[id]; if (!i) return;
+  if (i.loc === 'table') {
+    s.table = s.table.filter(x => x !== id);
+    for (const o of Object.values(s.inst)) if (o.eq === id) o.eq = null;
+    i.eq = null;
+    s.arrows = s.arrows.filter(a => a.from !== id && a.to !== id);
+    if (!keepMats) for (const m of i.mats) { const mi = s.inst[m]; mi.loc = 'gy'; mi.ps = mi.owner; mi.host = null; mi.fd = false; s.piles[mi.owner].gy.unshift(m); }
+    if (!keepMats) i.mats = [];
+  } else if (i.loc === 'mat') {
+    const host = s.inst[i.host]; if (host) host.mats = host.mats.filter(x => x !== id); i.host = null;
+  } else if (s.piles[i.ps] && s.piles[i.ps][i.loc]) {
+    const p = s.piles[i.ps][i.loc]; const k = p.indexOf(id); if (k >= 0) p.splice(k, 1);
+  }
+}
+/* dest: {loc:'table',x,y,fd,def,rot} | {loc:'hand'|'gy'|'ban'|'extra'|'deck', side, pos, fd} | {loc:'mat', host} */
+function moveInst(s, id, dest) {
+  const i = s.inst[id]; if (!i) return;
+  const fromTable = i.loc === 'table';
+  detach(s, id, dest.loc === 'table' && fromTable);
+  if (i.tok && dest.loc !== 'table') { delete s.inst[id]; return 'token'; }
+  if (dest.loc === 'table') {
+    i.x = dest.x; i.y = dest.y;
+    if (fromTable) { const f0 = faceOf(i), rs = rowSide(dest.y); i.face = f0; if (rs >= 0 && rs !== f0) { i.face = rs; i.rot = normRot(i.rot + 180); } }
+    else { i.face = dest.face ?? (rowSide(dest.y) >= 0 ? rowSide(dest.y) : sideOfY(dest.y)); i.rot = (i.face ? 180 : 0) + (dest.def ? 90 : 0); i.fd = !!dest.fd; i.ctr = 0; i.am = 0; i.dm = 0; }
+    if (dest.rot != null) i.rot = dest.rot;
+    i.loc = 'table'; s.table.push(id);
+    return;
+  }
+  if (fromTable || i.loc === 'mat') { i.ctr = 0; i.am = 0; i.dm = 0; }
+  if (dest.loc === 'mat') {
+    const host = s.inst[dest.host]; i.loc = 'mat'; i.host = dest.host; i.fd = false; host.mats.push(id); return;
+  }
+  const side = dest.side ?? i.owner; const p = s.piles[side][dest.loc];
+  i.loc = dest.loc; i.ps = side;
+  if (dest.loc === 'deck') {
+    i.fd = true;
+    if (dest.pos === 'bottom') p.push(id); else if (dest.pos === 'shuffle') { p.push(id); shuffleArr(p); } else p.unshift(id);
+  } else if (dest.loc === 'hand') { i.fd = false; p.push(id); }
+  else if (dest.loc === 'extra') { i.fd = dest.fd ?? !(cardOf(i).pend && fromTable); p.unshift(id); }
+  else if (dest.loc === 'ban') { i.fd = !!dest.fd; p.unshift(id); }
+  else { i.fd = false; p.unshift(id); }
+}
+/* Find a free zone for auto placement */
+function freeZone(s, side, kind) {
+  const occ = z => s.table.some(id => { const i = s.inst[id]; return Math.abs(i.x - z.x) < 30 && Math.abs(i.y - z.y) < 30; });
+  const list = ZONES.filter(z => z.side === side && z.kind === kind);
+  const f = list.find(z => !occ(z)) || list[0];
+  if (f && !occ(f)) return f;
+  // off-zone fallback: beside the field
+  const n = s.table.length % 4;
+  return { x: side ? -70 : G.FW + 70, y: side ? 120 + n * 40 : G.FH - 120 - n * 40 };
+}
+function autoPlace(s, id, opts = {}) {
+  const i = s.inst[id], c = cardOf(i); const side = opts.side ?? i.owner;
+  let z;
+  if (opts.zone) z = opts.zone;
+  else if (c.frame === 'spell' && c.stype === 'Field') z = freeZone(s, side, 'f');
+  else if (isST(c) || opts.pendZone) z = freeZone(s, side, 's');
+  else z = freeZone(s, side, 'm');
+  if (opts.pendZone) { const pz = ZONES.filter(q => q.side === side && q.pend); z = pz.find(q => !s.table.some(t => Math.abs(s.inst[t].x - q.x) < 30 && Math.abs(s.inst[t].y - q.y) < 30)) || pz[0]; }
+  moveInst(s, id, { loc: 'table', x: z.x, y: z.y, fd: !!opts.fd, def: !!opts.def, face: side });
+}
+
+/* ===== History / persistence ===== */
+const skey = (did, n) => did + ':' + String(n).padStart(6, '0');
+let metaTimer = null;
+function saveMetaSoon() { clearTimeout(metaTimer); metaTimer = setTimeout(saveMeta, 250); }
+function saveMeta() { if (!D.meta) return; D.meta.hi = D.hi; D.meta.updated = Date.now(); return DB.put('duels', D.meta.id, D.meta).catch(e => console.warn(e)); }
+/* Perform an action: fn(s) mutates a copy (or returns a replacement). Returns false to cancel. */
+function act(label, fn, opts = {}) {
+  const prev = cur(); let s = clone(prev);
+  const r = fn(s); if (r === false) return false; if (r && typeof r === 'object') s = r;
+  const n = D.hi + 1, old = D.snaps.length;
+  D.snaps.splice(n); D.meta.hist.splice(n);
+  D.snaps.push(s); D.meta.hist.push({ l: typeof label === 'function' ? label(s) : label, t: s.turn, p: s.phase });
+  D.hi = n;
+  if (old > n) DB.delRange('snaps', skey(D.meta.id, n), skey(D.meta.id, old + 5)).catch(() => {});
+  DB.put('snaps', skey(D.meta.id, n), s).catch(e => console.warn(e));
+  saveMetaSoon();
+  Duel.show(prev, s, opts);
+  return true;
+}
+function goto(n) {
+  if (n < 0 || n >= D.snaps.length || n === D.hi) return;
+  const prev = cur(); D.hi = n; saveMetaSoon(); Duel.show(prev, cur(), {});
+}
+const undo = () => { if (D.hi > 0) { goto(D.hi - 1); toast('Undo: ' + D.meta.hist[D.hi + 1].l); } };
+const redo = () => { if (D.hi < D.snaps.length - 1) { goto(D.hi + 1); toast('Redo: ' + D.meta.hist[D.hi].l); } };
+
+async function startDuel(setup) {
+  const s = buildOpening(setup);
+  const name = [setup.decks[0], setup.decks[1]].map(d => d ? (Lib.decks.get(d)?.name || '?') : '—').join(' vs ');
+  const meta = { id: uid('duel'), name, created: Date.now(), updated: Date.now(), setup, hist: [{ l: 'Duel start', t: 1, p: 0 }], hi: 0, cps: [], opening: clone(s) };
+  D.meta = meta; D.snaps = [s]; D.hi = 0; D.view = Settings.autoFlip ? s.active : 0;
+  await DB.put('snaps', skey(meta.id, 0), s); await saveMeta();
+  Settings.lastDuel = meta.id; saveSettings();
+  Duel.open();
+}
+async function loadDuel(id) {
+  const meta = await DB.get('duels', id); if (!meta) { toast('Duel not found'); return false; }
+  const snaps = await DB.range('snaps', skey(id, 0), skey(id, 999999));
+  if (!snaps.length) { toast('Duel data missing'); return false; }
+  D.meta = meta; D.snaps = snaps; meta.hist.length = Math.min(meta.hist.length, snaps.length);
+  while (meta.hist.length < snaps.length) meta.hist.push({ l: '…', t: snaps[meta.hist.length].turn, p: 0 });
+  D.hi = clamp(meta.hi ?? snaps.length - 1, 0, snaps.length - 1);
+  D.view = Settings.autoFlip ? cur().active : 0;
+  Settings.lastDuel = id; saveSettings();
+  Duel.open(); return true;
+}
+async function deleteDuel(id) {
+  await DB.delRange('snaps', skey(id, 0), skey(id, 999999)); await DB.del('duels', id);
+  if (Settings.lastDuel === id) { Settings.lastDuel = null; saveSettings(); }
+}
+
+/* ===== Duel table view & input ===== */
+const ICON = {
+  back: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+  undo: '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/></svg>',
+  redo: '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 000 11H13"/></svg>',
+  log: '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>',
+  eye: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+  flip: '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 00-14.5-4.5L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0014.5 4.5L20 16"/><path d="M20 21v-5h-5"/></svg>',
+  more: '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>',
+};
+const Duel = {
+  built: false, cam: { cx: G.FW / 2, cy: G.FH / 2, zoom: 1, tilt: 0 }, W: 0, H: 0, s: 1, P: 1400,
+  tEls: new Map(), hEls: new Map(), zEls: new Map(), look: false, pick: null, refreshers: new Set(),
+  build() {
+    if (this.built) return; this.built = true;
+    const scr = $('#scr-duel');
+    scr.innerHTML = `
+      <div class="dtop">
+        <button class="icon" id="d-back" title="Menu">${ICON.back}</button>
+        <button class="icon" id="d-undo" title="Undo">${ICON.undo}</button>
+        <button class="icon" id="d-redo" title="Redo">${ICON.redo}</button>
+        <div class="turn" id="d-turn"></div>
+        <button class="icon" id="d-log" title="Log">${ICON.log}</button>
+        <button class="icon" id="d-look" title="Look mode">${ICON.eye}</button>
+        <button class="icon" id="d-flip" title="Flip table">${ICON.flip}</button>
+        <button class="icon" id="d-more" title="More">${ICON.more}</button>
+      </div>
+      <div class="dmain"><div class="dcol">
+        <div class="stage" id="stage">
+          <div class="world" id="world"><div class="felt"></div><div class="mid"></div><div id="zones"></div><div id="cards"></div>
+            <svg class="svgl" id="lines" width="1" height="1"><defs>
+              <marker id="ah" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ff5d73"/></marker></defs><g id="lg"></g></svg>
+          </div>
+          <div class="lp" id="lp-top"></div><div class="lp" id="lp-bot"></div>
+          <div class="ohand" id="ohand"></div>
+          <div id="modepill"></div>
+          <div class="look" id="lookui" hidden></div>
+        </div>
+        <div class="phases" id="phases">${PHASES.map((p, i) => `<button data-ph="${i}">${p[0]}</button>`).join('')}<button class="end" id="d-end">End ▶</button></div>
+        <div class="hand" id="hand"></div>
+      </div><aside class="side-log" id="sidelog"></aside></div>`;
+    const felt = $('.felt', scr); Object.assign(felt.style, { left: '-260px', top: '-200px', width: G.FW + 520 + 'px', height: G.FH + 400 + 'px' });
+    Object.assign($('.mid', scr).style, { left: '-200px', width: G.FW + 400 + 'px', top: G.MID - 1 + 'px' });
+    const zbox = $('#zones');
+    for (const z of ZONES) {
+      const el = h(`<div class="zone ${z.kind === 'e' ? 'emz' : ''} ${z.pend ? 'pz' : ''} ${z.kind === 'f' ? 'fz' : ''} ${z.kind === 'pile' ? 'pile' : ''}" data-z="${z.id}"><div class="zl">${z.label}</div></div>`);
+      Object.assign(el.style, { left: z.x - G.ZW / 2 + 'px', top: z.y - G.ZH / 2 + 'px', width: G.ZW + 'px', height: G.ZH + 'px', transform: z.side === 1 ? 'rotate(180deg)' : '' });
+      if (z.kind === 'pile') { const pc = h(`<div class="pilec" data-pile="${z.pile}" data-side="${z.side}"><img hidden><div class="pc">0</div></div>`); Object.assign(pc.style, { left: (G.ZW - G.CW) / 2 - 2 + 'px', top: (G.ZH - G.CH) / 2 - 2 + 'px', width: G.CW + 'px', height: G.CH + 'px' }); el.append(pc); }
+      zbox.append(el); this.zEls.set(z.id, el);
+    }
+    $('#d-back').onclick = () => Screens.go('title');
+    $('#d-undo').onclick = undo; $('#d-redo').onclick = redo;
+    $('#d-log').onclick = () => Menus.logSheet();
+    $('#d-look').onclick = () => this.setLook(!this.look);
+    $('#d-flip').onclick = () => this.flip();
+    $('#d-more').onclick = () => Menus.more();
+    $('#d-end').onclick = () => Menus.endTurn();
+    $('#phases').addEventListener('click', e => { const b = e.target.closest('[data-ph]'); if (!b) return; const ph = +b.dataset.ph; if (cur().phase === ph) return; act(`Phase: ${PHASES[ph][1]}`, s => { s.phase = ph; }); });
+    $('#lp-top').onclick = () => Menus.lpSheet(1 - D.view);
+    $('#lp-bot').onclick = () => Menus.lpSheet(D.view);
+    $('#ohand').onclick = () => Menus.handSheet(1 - D.view);
+    this.bindInput();
+    new ResizeObserver(() => this.resize()).observe($('#stage'));
+  },
+  open() {
+    this.build(); Screens.go('duel'); UI.closeAll();
+    this.tEls.forEach(e => e.remove()); this.tEls.clear(); this.hEls.forEach(e => e.remove()); this.hEls.clear();
+    this.cam = { cx: G.FW / 2, cy: G.FH / 2, zoom: 1, tilt: 0 }; this.setLook(false);
+    this.resize(); this.render(cur());
+  },
+  /* ----- camera ----- */
+  resize() {
+    const st = $('#stage'); if (!st || !st.clientWidth) return;
+    this.W = st.clientWidth; this.H = st.clientHeight; const r = st.getBoundingClientRect(); this.SL = r.left; this.ST = r.top;
+    this.fit = Math.min((this.W - 8) / G.FW, (this.H - 96) / G.FH);
+    this.applyCam(false); if (D.meta) Menus.renderSideLog();
+  },
+  flipDeg() { return D.view ? 180 : 0; },
+  applyCam(anim) {
+    const w = $('#world'); if (!w) return; const c = this.cam;
+    this.s = this.fit * c.zoom;
+    w.classList.toggle('anim', !!anim && Settings.anim);
+    w.style.transform = `translate(${this.W / 2}px,${this.H / 2}px) scale3d(${this.s},${this.s},${this.s}) rotateX(${c.tilt}deg) rotateZ(${this.flipDeg()}deg) translate(${-c.cx}px,${-c.cy}px)`;
+    $$('.tc .bd').forEach(b => b.style.setProperty('--fl', -this.flipDeg() + 'deg'));
+  },
+  toWorld(clientX, clientY) {
+    const r = $('#stage').getBoundingClientRect();
+    const u = clientX - r.left - this.W / 2, v = clientY - r.top - this.H / 2;
+    const t = this.cam.tilt * Math.PI / 180, P = this.P, s = this.s;
+    const b = v * P / (s * (P * Math.cos(t) + v * Math.sin(t)));
+    const Z = s * b * Math.sin(t); const a = u * (P - Z) / (P * s);
+    const f = this.flipDeg() ? -1 : 1;
+    return { x: this.cam.cx + a * f, y: this.cam.cy + b * f };
+  },
+  flip() { D.view = 1 - D.view; this.applyCam(true); this.render(cur()); toast(`Viewing ${pname(D.view)}'s side`); },
+  /* ----- rendering ----- */
+  show(prev, s, opts) {
+    const changed = [];
+    if (!opts.noFly && Settings.anim) for (const id in s.inst) {
+      const a = prev.inst[id], b = s.inst[id]; if (!a) continue;
+      if (a.loc !== b.loc || a.ps !== b.ps || (a.loc !== 'table' && a.loc !== 'hand' && a.loc !== b.loc)) { if (!(a.loc === 'table' && b.loc === 'table')) changed.push([id, this.anchor(prev, id)]); }
+      else if (a.loc === 'mat' && a.host !== b.host) changed.push([id, this.anchor(prev, id)]);
+      if (changed.length > 10) break;
+    }
+    const flips = Object.keys(s.inst).filter(id => prev.inst[id] && s.inst[id].loc === 'table' && prev.inst[id].loc === 'table' && prev.inst[id].fd !== s.inst[id].fd);
+    this.render(s, flips);
+    for (const id of ['deck0', 'deck1']) { const k = +id.slice(-1); const a = prev.piles[k].deck.join(), b = s.piles[k].deck.join(); if (a !== b && a.length === b.length && prev.piles[k].deck.length > 1) { const pc = $('.pilec', this.zEls.get(id)); pc.classList.remove('shuf'); void pc.offsetWidth; pc.classList.add('shuf'); } }
+    for (const [id, from] of changed) { const to = this.anchor(s, id); if (from && to) this.fly(id, s, from, to); }
+    this.refreshers.forEach(f => f());
+  },
+  anchor(s, id) {
+    const i = s.inst[id]; if (!i) return null; let el;
+    if (i.loc === 'table') el = $('.cf', this.tEls.get(id) || document.createElement('i'));
+    else if (i.loc === 'hand') el = i.ps === D.view ? this.hEls.get(id) : $('#ohand');
+    else if (i.loc === 'mat') el = this.tEls.get(i.host);
+    else el = $('.pilec', this.zEls.get(i.loc + i.ps));
+    if (!el || !el.isConnected) return null; const r = el.getBoundingClientRect(); if (!r.width) return null;
+    const hh = Math.max(r.width, r.height) * (i.loc === 'hand' && i.ps !== D.view ? 1 : 1); return { x: r.left + r.width / 2, y: r.top + r.height / 2, h: Math.min(hh, 200) };
+  },
+  fly(id, s, a, b) {
+    const i = s.inst[id]; const c = cardOf(i);
+    const showFace = !(i.fd && i.loc !== 'hand');
+    const w0 = a.h * 0.686, el = h(`<div class="fly"><img></div>`); const img = $('img', el);
+    if (showFace) setFace(img, c); else img.src = Faces.getBack();
+    Object.assign(el.style, { left: a.x - w0 / 2 + 'px', top: a.y - a.h / 2 + 'px', width: w0 + 'px', height: a.h + 'px' });
+    document.body.append(el);
+    const tgt = i.loc === 'table' ? this.tEls.get(id) : i.loc === 'hand' && i.ps === D.view ? this.hEls.get(id) : null;
+    if (tgt) tgt.style.visibility = 'hidden';
+    requestAnimationFrame(() => requestAnimationFrame(() => { const k = b.h / a.h; el.style.transform = `translate(${b.x - a.x}px,${b.y - a.y}px) scale(${k})`; }));
+    setTimeout(() => { el.remove(); if (tgt) tgt.style.visibility = ''; }, 400);
+  },
+  render(s, flips = []) {
+    if (!s) return;
+    const P = PHASES[s.phase];
+    $('#d-turn').innerHTML = `<b>T${s.turn} · ${pname(s.active)}</b><br><span class="muted tiny">${P[1]}</span>`;
+    $('#d-undo').disabled = D.hi <= 0; $('#d-redo').disabled = D.hi >= D.snaps.length - 1;
+    $$('#phases [data-ph]').forEach(b => b.classList.toggle('on', +b.dataset.ph === s.phase));
+    const me = D.view, op = 1 - D.view;
+    for (const [el, side] of [[$('#lp-bot'), me], [$('#lp-top'), op]]) {
+      const old = el.dataset.v; el.innerHTML = `<small>${pname(side)}</small>${s.lp[side]}`; el.classList.toggle('act', s.active === side);
+      if (old != null && +old !== s.lp[side]) { el.classList.remove('lpanim'); void el.offsetWidth; el.classList.add('lpanim'); }
+      el.dataset.v = s.lp[side];
+    }
+    Object.assign($('#lp-top').style, { left: '8px', top: '6px' }); Object.assign($('#lp-bot').style, { left: '8px', bottom: '6px' });
+    // opponent hand strip
+    const oh = s.piles[op].hand; $('#ohand').innerHTML = oh.slice(0, 7).map(() => `<img src="${Faces.getBack()}">`).join('') + `<span>${pname(op)} hand ${oh.length}</span>`;
+    // piles
+    for (const side of [0, 1]) for (const p of ['deck', 'extra', 'gy', 'ban']) {
+      const arr = s.piles[side][p]; const pc = $('.pilec', this.zEls.get(p + side)); const img = $('img', pc);
+      $('.pc', pc).textContent = arr.length; $('.pc', pc).style.transform = `translateX(-50%) rotate(${-(side * 180 + this.flipDeg())}deg)`; pc.style.visibility = arr.length ? '' : 'hidden';
+      if (arr.length) { img.hidden = false; const top = s.inst[arr[0]]; if (p === 'deck' || top.fd) img.src = Faces.getBack(); else setFace(img, cardOf(top)); }
+    }
+    // table
+    const box = $('#cards'); const seen = new Set();
+    s.table.forEach((id, z) => {
+      const i = s.inst[id]; seen.add(id); let el = this.tEls.get(id);
+      if (!el) { el = h(`<div class="tc" data-id="${id}"><div class="rw"><div class="mats"></div><div class="cf"><img></div></div><div class="bd"></div></div>`); box.append(el); this.tEls.set(id, el); }
+      if (!el.classList.contains('drag')) { el.style.transform = `translate(${i.x}px,${i.y}px)`; el.style.zIndex = z + 1; }
+      const rw = $('.rw', el); rw.style.transform = `rotate(${i.rot}deg)`; rw.style.transition = 'transform .28s'; rw.style.position = 'absolute'; rw.style.inset = '0';
+      const img = $('.cf img', el); const c = cardOf(i);
+      const apply = () => { if (i.fd) img.src = Faces.getBack(); else setFace(img, c); };
+      if (flips.includes(id) && Settings.anim) { el.classList.remove('flip'); void el.offsetWidth; el.classList.add('flip'); setTimeout(apply, 150); setTimeout(() => el.classList.remove('flip'), 340); } else apply();
+      // materials peeking out
+      const mats = $('.mats', el); const mk = i.mats.join();
+      if (mats.dataset.k !== mk) { mats.dataset.k = mk; mats.innerHTML = i.mats.slice(0, 4).map((m, k) => `<div class="mat" style="transform:translate(${(k + 1) * 9}px,${(k + 1) * 9}px);z-index:${-k - 1};overflow:hidden"><img style="width:100%;height:100%" data-m="${m}"></div>`).join(''); $$('img', mats).forEach(im => setFace(im, cardOf(s.inst[im.dataset.m]))); }
+      // badges
+      const def = isDefInst(i); const bd = $('.bd', el);
+      Object.assign(bd.style, { position: 'absolute', left: '50%', top: '50%', width: (def ? G.CH : G.CW) + 'px', height: (def ? G.CW : G.CH) + 'px', transform: `translate(-50%,-50%) rotate(var(--fl,0deg))`, pointerEvents: 'none', transition: 'transform .5s' });
+      bd.style.setProperty('--fl', -this.flipDeg() + 'deg');
+      let bh = '';
+      if (i.ctr) bh += `<div class="badge b-ctr">${i.ctr}</div>`;
+      if (i.mats.length) bh += `<div class="badge b-mat">◆${i.mats.length}</div>`;
+      if (!i.fd && isMonster(c) && c !== MISSING) {
+        const a = num(c.atk), d = num(c.def);
+        const fa = a == null ? c.atk : a + i.am, fd2 = d == null ? c.def : d + i.dm;
+        const cls = (m) => m > 0 ? 'up' : m < 0 ? 'dn' : '';
+        bh += `<div class="badge b-stat"><span class="${cls(i.am)}">${fa}</span>${c.frame === 'link' ? '' : ` / <span class="${cls(i.dm)}">${fd2}</span>`}</div>`;
+      }
+      if (i.note) bh += `<div class="badge b-note">✎</div>`;
+      if (i.eq) bh += `<div class="badge b-eq">⚭</div>`;
+      if (bd.dataset.h !== bh) { bd.innerHTML = bh; bd.dataset.h = bh; }
+    });
+    for (const [id, el] of this.tEls) if (!seen.has(id)) { el.remove(); this.tEls.delete(id); }
+    // hand
+    const hand = $('#hand'); const hs = s.piles[me].hand; const hseen = new Set();
+    hs.forEach(id => {
+      hseen.add(id); let el = this.hEls.get(id);
+      if (!el) { el = h(`<div class="hc" data-id="${id}"><img></div>`); this.hEls.set(id, el); }
+      setFace($('img', el), cardOf(s.inst[id])); hand.append(el);
+    });
+    for (const [id, el] of this.hEls) if (!hseen.has(id)) { el.remove(); this.hEls.delete(id); }
+    let em = $('.empty', hand); if (!hs.length) { if (!em) hand.append(h(`<div class="empty">${pname(me)}'s hand is empty</div>`)); } else em && em.remove();
+    this.renderLines(s); this.renderLinks(s); Menus.renderSideLog();
+  },
+  renderLines(s) {
+    const g = $('#lg'); let out = '';
+    for (const id of s.table) { const i = s.inst[id]; if (i.eq && s.inst[i.eq]?.loc === 'table') { const t = s.inst[i.eq]; out += `<line x1="${i.x}" y1="${i.y}" x2="${t.x}" y2="${t.y}" stroke="#f2a03c" stroke-width="5" stroke-dasharray="12 8" opacity=".9"/>`; } }
+    for (const a of s.arrows) {
+      const f = s.inst[a.from], t = s.inst[a.to]; if (!f || !t || f.loc !== 'table' || t.loc !== 'table') continue;
+      const dx = t.x - f.x, dy = t.y - f.y, L = Math.hypot(dx, dy) || 1, ex = t.x - dx / L * 40, ey = t.y - dy / L * 40;
+      const mx = (f.x + ex) / 2 - dy / L * 40, my = (f.y + ey) / 2 + dx / L * 40;
+      out += `<path d="M${f.x} ${f.y} Q${mx} ${my} ${ex} ${ey}" stroke="#ff5d73" stroke-width="7" fill="none" marker-end="url(#ah)" opacity=".95"/>`;
+      out += `<circle cx="${f.x}" cy="${f.y}" r="10" fill="#ff5d73"/>`;
+    }
+    g.innerHTML = out;
+  },
+  renderLinks(s) {
+    const lit = new Set();
+    for (const id of s.table) {
+      const i = s.inst[id], c = cardOf(i); if (i.fd || c.frame !== 'link') continue;
+      const z = ZONES.find(q => q.kind !== 'pile' && Math.abs(q.x - i.x) < 40 && Math.abs(q.y - i.y) < 50); if (!z) continue;
+      const r = Math.round(normRot(i.rot) / 90) * 90 * Math.PI / 180, cs = Math.round(Math.cos(r)), sn = Math.round(Math.sin(r));
+      (c.arrows || []).forEach((on, k) => {
+        if (!on) return; const [dx, dy] = ARROW_DIRS[k];
+        const rx = dx * cs - dy * sn, ry = dx * sn + dy * cs;
+        const t = ZONES.find(q => q.col === z.col + rx && q.row === z.row + ry && (q.kind === 'm' || q.kind === 'e')); if (t) lit.add(t.id);
+      });
+    }
+    for (const [id, el] of this.zEls) el.classList.toggle('lit', lit.has(id));
+  },
+  /* ----- input ----- */
+  bindInput() {
+    const stage = $('#stage');
+    let press = null, drag = null, lp = null; const ptrs = new Map(); let pinch = null;
+    const clearLP = () => { clearTimeout(lp); lp = null; };
+    const hov = { z: null, hand: false };
+    const setHover = (t) => {
+      if (hov.z) this.zEls.get(hov.z)?.classList.remove('hov'); hov.z = null;
+      $('#hand').classList.toggle('hov', t?.type === 'hand' && t.side === D.view);
+      if (t?.zone) { hov.z = t.zone.id; this.zEls.get(hov.z)?.classList.add('hov'); }
+    };
+    this.startGhost = (id, e, srcEl) => {
+      const i = cur().inst[id]; if (!i) return;
+      const g = h(`<div class="dghost"><img></div>`); setFace($('img', g), cardOf(i));
+      if (i.loc === 'deck' || (i.fd && i.loc !== 'hand')) $('img', g).src = Faces.getBack();
+      g.style.left = e.clientX + 'px'; g.style.top = e.clientY + 'px'; document.body.append(g);
+      if (srcEl) srcEl.classList.add('lift');
+      drag = { type: 'ghost', id, g, srcEl, fd: i.loc === 'deck' };
+      clearLP(); press = null;
+    };
+    stage.addEventListener('pointerdown', e => {
+      if (e.target.closest('.lp,.ohand,#modepill,.look > *')) return;
+      ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.look) {
+        if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: this.cam.zoom, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; press = null; }
+        else { const tc = e.target.closest('.tc'); press = { type: 'look', x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, id: tc?.dataset.id }; }
+        return;
+      }
+      if (ptrs.size > 1) { press = null; clearLP(); return; }
+      const tc = e.target.closest('.tc'), pile = e.target.closest('.pilec');
+      if (tc) {
+        press = { type: 'tc', id: tc.dataset.id, x: e.clientX, y: e.clientY };
+        lp = setTimeout(() => { if (press?.type === 'tc') { press.long = true; Menus.full(cur().inst[press.id]); } }, 430);
+      } else if (pile) {
+        press = { type: 'pile', pile: pile.dataset.pile, side: +pile.dataset.side, x: e.clientX, y: e.clientY };
+        lp = setTimeout(() => { if (press?.type === 'pile') { press.long = true; const arr = cur().piles[press.side][press.pile]; if (arr.length && press.pile !== 'deck' && !cur().inst[arr[0]].fd) Menus.full(cur().inst[arr[0]]); } }, 430);
+      } else if (e.target.closest('.zone') || e.target.closest('.world') || e.target === stage) {
+        press = { type: 'bg', x: e.clientX, y: e.clientY };
+      }
+    });
+    $('#hand').addEventListener('pointerdown', e => {
+      const hc = e.target.closest('.hc'); if (!hc) return;
+      press = { type: 'hand', id: hc.dataset.id, el: hc, x: e.clientX, y: e.clientY };
+      lp = setTimeout(() => { if (press?.type === 'hand') { press.long = true; Menus.full(cur().inst[press.id]); } }, 430);
+    });
+    $('#hand').addEventListener('scroll', () => { if (press?.type === 'hand' && !drag) { clearLP(); press = null; } }, { passive: true });
+    window.addEventListener('pointermove', e => {
+      if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.look) {
+        if (pinch && ptrs.size >= 2) {
+          const [a, b] = [...ptrs.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y);
+          this.cam.zoom = clamp(pinch.z * d / pinch.d, 0.5, 4); this.syncLookUI(); this.applyCam(false);
+        } else if (press?.type === 'look') {
+          const dx = e.clientX - press.lx, dy = e.clientY - press.ly; press.lx = e.clientX; press.ly = e.clientY;
+          if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > 6) press.moved = true;
+          this.panBy(-dx, -dy);
+        }
+        return;
+      }
+      if (drag) { this.dragMove(drag, e, setHover); return; }
+      if (!press || press.long) return;
+      const dx = e.clientX - press.x, dy = e.clientY - press.y, dist = Math.hypot(dx, dy);
+      if (press.type === 'hand') {
+        if (dist > 8) { if (-dy > Math.abs(dx) * 0.8) { this.startGhost(press.id, e, press.el); } else if (Math.abs(dx) > 10) { clearLP(); press = null; } }
+        return;
+      }
+      if (dist < 8) return;
+      clearLP();
+      if (this.pick) { press = null; return; }
+      if (press.type === 'tc') {
+        const el = this.tEls.get(press.id); const i = cur().inst[press.id]; const w = this.toWorld(e.clientX, e.clientY);
+        drag = { type: 'tc', id: press.id, el, ox: i.x - w.x, oy: i.y - w.y }; el.classList.add('drag'); press = null;
+        this.dragMove(drag, e, setHover);
+      } else if (press.type === 'pile') {
+        const arr = cur().piles[press.side][press.pile];
+        if (arr.length) this.startGhost(arr[0], e, null); else press = null;
+      } else press = null;
+    });
+    const end = (e, cancel) => {
+      ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null;
+      clearLP();
+      if (this.look) {
+        if (press?.type === 'look' && !press.moved && press.id && !cancel) Menus.full(cur().inst[press.id]);
+        press = null; return;
+      }
+      if (drag) {
+        const d = drag; drag = null; setHover(null);
+        if (d.g) d.g.remove(); if (d.srcEl) d.srcEl.classList.remove('lift');
+        if (d.el) d.el.classList.remove('drag');
+        if (cancel) { this.render(cur()); Menus.resumeHidden(); return; }
+        this.drop(d, e); Menus.resumeHidden(true); return;
+      }
+      if (!press || cancel || press.long) { press = null; return; }
+      const p = press; press = null;
+      if (p.type === 'tc') { if (this.pick) { this.pick.fn(p.id); return; } Menus.card(p.id); }
+      else if (p.type === 'pile') { if (this.pick) return; Menus.pile(p.side, p.pile); }
+      else if (p.type === 'hand') Menus.card(p.id);
+    };
+    window.addEventListener('pointerup', e => end(e, false));
+    window.addEventListener('pointercancel', e => { if (drag && drag.type === 'ghost' && drag.srcEl) { /* hand scroll took over */ } end(e, true); });
+    stage.addEventListener('wheel', e => { e.preventDefault(); if (!this.look) return; this.cam.zoom = clamp(this.cam.zoom * Math.exp(-e.deltaY * 0.0015), 0.5, 4); this.syncLookUI(); this.applyCam(false); }, { passive: false });
+    const keys = new Set();
+    window.addEventListener('keydown', e => {
+      if (!$('#scr-duel').classList.contains('show') || e.target.closest('input,textarea')) return;
+      const k = e.key.toLowerCase();
+      if ((e.metaKey || e.ctrlKey) && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+      if ((e.metaKey || e.ctrlKey) && k === 'y') { e.preventDefault(); redo(); return; }
+      if (k === 'escape') { if (UI.stack.length) UI.close(); else if (this.pick) this.setPick(null); else if (this.look) this.setLook(false); return; }
+      if (UI.stack.length) return;
+      if (k === 'l') this.setLook(!this.look);
+      if (k === 'f') this.flip();
+      if (this.look) {
+        if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'q', 'e'].includes(k)) { keys.add(k); e.preventDefault(); this.loop(); }
+        if (k === '=' || k === '+') { this.cam.zoom = clamp(this.cam.zoom * 1.15, .5, 4); this.applyCam(false); this.syncLookUI(); }
+        if (k === '-') { this.cam.zoom = clamp(this.cam.zoom / 1.15, .5, 4); this.applyCam(false); this.syncLookUI(); }
+        if (k === 'r') this.recenter();
+      }
+    });
+    window.addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+    window.addEventListener('blur', () => keys.clear());
+    this.keys = keys;
+  },
+  dragMove(d, e, setHover) {
+    const t = this.dropTarget(e.clientX, e.clientY, d);
+    setHover(t);
+    if (d.type === 'tc') {
+      const w = this.toWorld(e.clientX, e.clientY);
+      d.el.style.transform = `translate(${w.x + d.ox}px,${w.y + d.oy}px)`;
+    } else { d.g.style.left = e.clientX + 'px'; d.g.style.top = e.clientY + 'px'; }
+  },
+  dropTarget(x, y, d) {
+    const inR = (el) => { if (!el || el.offsetParent === null) return false; const r = el.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; };
+    if (inR($('#hand'))) return { type: 'hand', side: D.view };
+    if (inR($('#ohand'))) return { type: 'hand', side: 1 - D.view };
+    if (!inR($('#stage'))) return null;
+    let w = this.toWorld(x, y);
+    if (d && d.type === 'tc') { w = { x: w.x + d.ox, y: w.y + d.oy }; }
+    const z = zoneAt(w.x, w.y, 4);
+    if (z && z.kind === 'pile') return { type: 'pile', side: z.side, pile: z.pile, zone: z };
+    if (z && Settings.snap) return { type: 'table', x: z.x, y: z.y, zone: z };
+    return { type: 'table', x: w.x, y: w.y };
+  },
+  async drop(d, e) {
+    const t = this.dropTarget(e.clientX, e.clientY, d); const s0 = cur(); const i = s0.inst[d.id];
+    if (!t || !i) { this.render(s0); return; }
+    const nm = (i.loc === 'deck' && !d.reveal) ? nameOf(i) : nameOf(i);
+    if (t.type === 'table') {
+      if (i.loc === 'table' && Math.hypot(i.x - t.x, i.y - t.y) < 3) { this.render(s0); return; }
+      const zl = t.zone ? ({ m: 'Monster Zone', s: 'S/T Zone', f: 'Field Zone', e: 'Extra Monster Zone' })[t.zone.kind] : 'table';
+      const fd = i.loc === 'deck' ? false : (i.loc === 'table' ? undefined : false);
+      const face = t.zone && t.zone.side >= 0 ? t.zone.side : (rowSide(t.y) >= 0 ? rowSide(t.y) : D.view);
+      act(`${nm} → ${zl}${t.zone && t.zone.side >= 0 && t.zone.side !== undefined ? ' (' + pname(t.zone.side) + ')' : ''}`, s => moveInst(s, d.id, { loc: 'table', x: t.x, y: t.y, fd, face }), { noFly: true });
+    } else if (t.type === 'hand') {
+      if (i.loc === 'hand' && i.ps === t.side) { this.render(s0); return; }
+      act(`${nm} → ${pname(t.side)} hand`, s => moveInst(s, d.id, { loc: 'hand', side: t.side }));
+    } else if (t.type === 'pile') {
+      if (i.loc === t.pile && i.ps === t.side) { this.render(s0); return; }
+      if (t.pile === 'deck') {
+        this.render(s0);
+        const pos = await UI.choose(`Put ${nm} into ${pname(t.side)}'s Deck`, [{ label: 'Top of Deck', value: 'top' }, { label: 'Bottom of Deck', value: 'bottom' }, { label: 'Shuffle in', value: 'shuffle' }]);
+        if (!pos) return;
+        act(`${nm} → Deck (${pos})`, s => moveInst(s, d.id, { loc: 'deck', side: t.side, pos }));
+      } else if (t.pile === 'ban') {
+        act(`Banish ${nm}`, s => moveInst(s, d.id, { loc: 'ban', side: t.side }));
+      } else if (t.pile === 'extra') {
+        const c = cardOf(i); const fu = c.pend && !isExtraType(c);
+        act(`${nm} → Extra Deck${fu ? ' (face-up)' : ''}`, s => moveInst(s, d.id, { loc: 'extra', side: t.side, fd: !fu }));
+      } else act(`${nm} → GY`, s => moveInst(s, d.id, { loc: 'gy', side: t.side }));
+    }
+  },
+  /* ----- pick mode (attach / equip / target) ----- */
+  setPick(p) {
+    this.pick = p; const box = $('#modepill');
+    box.innerHTML = p ? `<div class="mode-pill">${esc(p.prompt)}<button id="pick-x">Cancel</button></div>` : '';
+    if (p) $('#pick-x').onclick = () => this.setPick(null);
+  },
+  /* ----- look mode ----- */
+  setLook(on) {
+    this.look = on; $('#d-look').classList.toggle('on', on);
+    const ui = $('#lookui'); ui.hidden = !on;
+    if (on) {
+      this.setPick(null);
+      ui.innerHTML = `<div class="looktag">Look mode · cards locked</div>
+        <div class="joy" id="joy"><div class="knob"></div></div>
+        <div class="lookctl">
+          <label>Zoom<input type="range" id="lk-zoom" min="0.5" max="4" step="0.01"></label>
+          <label>Tilt<input type="range" id="lk-tilt" min="0" max="55" step="1"></label>
+          <button class="sm" id="lk-center">Recentre</button>
+          <button class="sm pri" id="lk-done">Done</button>
+        </div>`;
+      this.syncLookUI();
+      $('#lk-zoom').oninput = e => { this.cam.zoom = +e.target.value; this.applyCam(false); };
+      $('#lk-tilt').oninput = e => { this.cam.tilt = +e.target.value; this.applyCam(false); };
+      $('#lk-center').onclick = () => this.recenter();
+      $('#lk-done').onclick = () => this.setLook(false);
+      const joy = $('#joy'), knob = $('.knob', joy); let jid = null;
+      const upd = e => { const r = joy.getBoundingClientRect(); let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2); const L = Math.hypot(dx, dy), M = 42; if (L > M) { dx *= M / L; dy *= M / L; } knob.style.transform = `translate(${dx}px,${dy}px)`; this.joy = { x: dx / M, y: dy / M }; this.loop(); };
+      joy.addEventListener('pointerdown', e => { jid = e.pointerId; joy.setPointerCapture(e.pointerId); upd(e); e.stopPropagation(); });
+      joy.addEventListener('pointermove', e => { if (e.pointerId === jid) upd(e); });
+      const rel = e => { if (e.pointerId !== jid) return; jid = null; knob.style.transform = ''; this.joy = null; };
+      joy.addEventListener('pointerup', rel); joy.addEventListener('pointercancel', rel);
+    } else { ui.innerHTML = ''; this.joy = null; }
+  },
+  syncLookUI() { const z = $('#lk-zoom'), t = $('#lk-tilt'); if (z) z.value = this.cam.zoom; if (t) t.value = this.cam.tilt; },
+  recenter() { this.cam = { cx: G.FW / 2, cy: G.FH / 2, zoom: 1, tilt: 0 }; this.applyCam(true); this.syncLookUI(); },
+  panBy(dx, dy) {
+    const f = this.flipDeg() ? -1 : 1, t = Math.cos(this.cam.tilt * Math.PI / 180);
+    this.cam.cx = clamp(this.cam.cx + dx / this.s * f, -300, G.FW + 300);
+    this.cam.cy = clamp(this.cam.cy + dy / this.s / Math.max(t, .4) * f, -300, G.FH + 300);
+    this.applyCam(false);
+  },
+  loop() {
+    if (this.raf) return;
+    const step = () => {
+      let vx = 0, vy = 0;
+      if (this.joy) { vx += this.joy.x; vy += this.joy.y; }
+      const k = this.keys || new Set();
+      if (k.has('a') || k.has('arrowleft')) vx -= 1; if (k.has('d') || k.has('arrowright')) vx += 1;
+      if (k.has('w') || k.has('arrowup')) vy -= 1; if (k.has('s') || k.has('arrowdown')) vy += 1;
+      if (k.has('q')) { this.cam.tilt = clamp(this.cam.tilt - 1, 0, 55); this.syncLookUI(); this.applyCam(false); }
+      if (k.has('e')) { this.cam.tilt = clamp(this.cam.tilt + 1, 0, 55); this.syncLookUI(); this.applyCam(false); }
+      if ((vx || vy) && this.look) this.panBy(vx * 9, vy * 9);
+      if (this.look && (this.joy || k.size)) this.raf = requestAnimationFrame(step); else this.raf = null;
+    };
+    this.raf = requestAnimationFrame(step);
+  },
+};
+
+/* ===== Duel menus & sheets ===== */
+const LOCN = { table: 'On the table', hand: 'Hand', deck: 'Deck', extra: 'Extra Deck', gy: 'GY', ban: 'Banished', mat: 'Xyz material' };
+const Menus = {
+  hidden: [],
+  thumb(i, extra = '') { return `<div class="thumb" data-id="${i.id}" ${extra}><img data-c="${i.id}"></div>`; },
+  fillThumbs(root, s) { $$('img[data-c]', root).forEach(im => { const i = s.inst[im.dataset.c]; if (i) setFace(im, cardOf(i)); }); },
+  /* ---------- full card view ---------- */
+  full(i, cardObj, extraHtml = '') {
+    const c = cardObj || cardOf(i); if (!c) return;
+    const v = h(`<div class="viewer"><img><div class="vt"></div></div>`);
+    setFace($('img', v), c, true);
+    let stat = '';
+    if (isMonster(c) && c !== MISSING) {
+      stat = c.frame === 'link' ? `ATK ${c.atk} · LINK-${linkRating(c)}` + ` · ${(c.arrows || []).map((on, k) => on ? ARROW_GLYPH[k] : '').join('')}` : `${c.frame === 'xyz' ? 'Rank' : 'Level'} ${c.level} · ATK ${c.atk} · DEF ${c.def}`;
+      if (c.pend) stat += ` · Scales ${c.pl}/${c.pr}`;
+      if (i && (i.am || i.dm)) stat += `<br><b class="${i.am + i.dm >= 0 ? 'good' : 'bad'}">Now: ${statLine(c, i.am, i.dm)}</b>`;
+    }
+    $('.vt', v).innerHTML = `<h4>${esc(c.name)}</h4><div class="muted small">${esc(isMonster(c) ? `${c.attr || ''} · ${typeLine(c)}` : typeLine(c))}</div>
+      ${stat ? `<div class="small" style="margin-top:4px">${stat}</div>` : ''}
+      ${c.pend && c.pendText ? `<p><b>Pendulum:</b> ${esc(c.pendText)}</p>` : ''}<p>${esc(c.text || '')}</p>
+      ${i && i.note ? `<p><b>Note:</b> ${esc(i.note)}</p>` : ''}
+      ${i ? `<div class="muted tiny">${LOCN[i.loc] || ''}${i.fd ? ' · face-down' : ''} · owner ${pname(i.owner)}</div>` : ''}${extraHtml}
+      <div class="muted tiny" style="margin-top:10px">Tap anywhere to close</div>`;
+    v.addEventListener('click', () => v.remove());
+    document.body.append(v);
+  },
+  /* ---------- action list per instance ---------- */
+  actions(id) {
+    const s = cur(), i = s.inst[id]; if (!i) return [];
+    const c = cardOf(i), nm = c.name, mv = (lbl, dest) => () => act(lbl, s2 => moveInst(s2, id, dest));
+    const own = i.owner, L = [];
+    const send = [
+      ['To hand', mv(`${nm} → hand`, { loc: 'hand', side: own })],
+      ['To GY', mv(`${nm} → GY`, { loc: 'gy', side: own })],
+      ['Banish', mv(`Banish ${nm}`, { loc: 'ban', side: own })],
+      ['Banish face-down', mv(`Banish ${nm} face-down`, { loc: 'ban', side: own, fd: true })],
+      ['Deck top', mv(`${nm} → top of Deck`, { loc: 'deck', side: own, pos: 'top' })],
+      ['Deck bottom', mv(`${nm} → bottom of Deck`, { loc: 'deck', side: own, pos: 'bottom' })],
+      ['Shuffle into Deck', mv(`Shuffle ${nm} into Deck`, { loc: 'deck', side: own, pos: 'shuffle' })],
+    ];
+    if (isExtraType(c) || c.pend) send.push(['To Extra Deck', mv(`${nm} → Extra Deck`, { loc: 'extra', side: own, fd: !(c.pend && !isExtraType(c)) })]);
+    const place = (lbl, opts) => () => act(`${lbl}: ${nm}`, s2 => autoPlace(s2, id, opts));
+    const pickThen = (prompt, fn) => () => { UI.closeAll(); Duel.setPick({ prompt, fn: tid => { if (tid === id) { toast('Pick a different card'); return; } Duel.setPick(null); fn(tid); } }); };
+    const attach = ['Attach as material…', pickThen('Tap the Xyz monster to attach to', tid => act(`Attach ${nm} to ${nameOf(cur().inst[tid])}`, s2 => moveInst(s2, id, { loc: 'mat', host: tid })))];
+    if (i.loc === 'table') {
+      const def = isDefInst(i);
+      L.push({ sep: 'Position' },
+        [def ? 'Attack position' : 'Defense position', () => act(`${nm} → ${def ? 'Attack' : 'Defense'} position`, s2 => { const x = s2.inst[id]; x.rot = baseRotI(x) + (def ? 0 : 90); })],
+        [i.fd ? 'Flip face-up' : 'Flip face-down', () => act(`${i.fd ? 'Flip face-up' : 'Turn face-down'}: ${nm}`, s2 => { s2.inst[id].fd = !s2.inst[id].fd; })],
+        ['Set', () => act(`Set ${nm}`, s2 => { const x = s2.inst[id]; x.fd = true; if (isMonster(c)) x.rot = baseRotI(x) + 90; })],
+        ['↺ 45°', () => act(`Rotate ${nm}`, s2 => { s2.inst[id].rot -= 45; }), true],
+        ['↻ 45°', () => act(`Rotate ${nm}`, s2 => { s2.inst[id].rot += 45; }), true],
+        ['Straighten', () => act(`Straighten ${nm}`, s2 => { const x = s2.inst[id]; x.rot = baseRotI(x) + (isDefInst(x) ? 90 : 0); })]);
+      L.push({ sep: 'Send to' }, ...send);
+      L.push({ sep: 'Stacks & links' }, attach);
+      if (i.mats.length) L.push([`Materials (${i.mats.length})`, () => { UI.closeAll(); this.viewer({ title: `Materials of ${nm}`, list: s2 => s2.inst[id]?.mats || [] }); }]);
+      if (i.eq) L.push(['Unequip', () => act(`Unequip ${nm}`, s2 => { s2.inst[id].eq = null; })]);
+      else L.push(['Equip to…', pickThen(`Tap the monster to equip ${nm} to`, tid => act(`Equip ${nm} to ${nameOf(cur().inst[tid])}`, s2 => { s2.inst[id].eq = tid; }))]);
+      L.push(['Target →', pickThen(`Tap the card ${nm} targets`, tid => act(`${nm} targets ${nameOf(cur().inst[tid])}`, s2 => { s2.arrows.push({ from: id, to: tid }); }))]);
+      L.push({ sep: 'Extras' });
+      L.push({ counter: true });
+      if (isMonster(c)) L.push(['ATK / DEF…', () => { UI.closeAll(); this.statSheet(id); }]);
+      L.push(['Note…', async () => { const t = await UI.prompt(`Note on ${nm}`, i.note, { multi: true }); if (t != null) act(`Note on ${nm}`, s2 => { s2.inst[id].note = t.trim(); }); }]);
+      L.push(['Bring to front', () => act(`Bring ${nm} to front`, s2 => { s2.table = s2.table.filter(x => x !== id); s2.table.push(id); })]);
+      L.push(['Send to back', () => act(`Send ${nm} to back`, s2 => { s2.table = s2.table.filter(x => x !== id); s2.table.unshift(id); })]);
+      if (i.tok) { L.push(['Copy token', () => act(`Copy ${nm}`, s2 => { const n = newInst(s2, null, own, 'limbo', { tok: { ...i.tok } }); const z = freeZone(s2, faceOf(i), 'm'); moveInst(s2, n, { loc: 'table', x: z.x, y: z.y, face: faceOf(i) }); })], ['Remove token', () => act(`Remove ${nm}`, s2 => { detach(s2, id); delete s2.inst[id]; }), false, 'danger']); }
+    } else {
+      const play = [];
+      if (c.frame === 'spell' && c.stype === 'Field') play.push(['Activate (Field)', place('Activate', {})]);
+      else if (isST(c)) play.push(['Activate', place('Activate', {})]);
+      else play.push(['Summon (Attack)', place('Summon', {})], ['Defense', place('Summon in Defense', { def: true })]);
+      play.push(['Set', place('Set', { fd: true, def: isMonster(c) })]);
+      if (c.pend) play.push(['Pendulum Zone', place('Pendulum Zone', { pendZone: true })]);
+      if (i.loc !== 'hand' || i.ps !== D.view) play.push([`To ${pname(D.view)}'s side`, place('Place', { side: D.view })]);
+      L.push({ sep: 'Play' }, ...play);
+      L.push({ sep: 'Send to' }, ...send.filter(([lb]) => !(i.loc === 'hand' && lb === 'To hand') && !(i.loc === 'gy' && lb === 'To GY')));
+      if (i.loc === 'hand') L.push([`To ${pname(1 - i.ps)} hand`, mv(`${nm} → ${pname(1 - i.ps)} hand`, { loc: 'hand', side: 1 - i.ps })]);
+      L.push({ sep: 'More' }, attach,
+        ['Reveal', () => { act(`Reveal ${nm}`, () => { }); UI.closeAll(); this.full(cur().inst[id], null, '<div class="looktag" style="position:static;transform:none;margin-top:10px;display:inline-block">Revealed</div>'); }]);
+      if (i.loc === 'extra') L.push([i.fd ? 'Turn face-up' : 'Turn face-down', () => act(`${nm} face-${i.fd ? 'up' : 'down'} in Extra Deck`, s2 => { s2.inst[id].fd = !s2.inst[id].fd; })]);
+    }
+    return L;
+  },
+  card(id) {
+    const s = cur(), i = s.inst[id]; if (!i) return;
+    const c = cardOf(i);
+    const v = UI.sheet(`<div class="hd"><div class="thumb" style="width:52px;flex:none"><img></div><div class="grow"><b style="display:block">${esc(c.name)}</b>
+      <span class="muted small">${LOCN[i.loc]}${i.fd ? ' · face-down' : ''} · ${pname(i.owner)}</span></div>
+      <button class="sm" data-full>View</button></div><div class="body"><div class="acts"></div></div>`);
+    setFace($('.hd img', v), c);
+    $('[data-full]', v).onclick = () => this.full(cur().inst[id]);
+    const draw = () => {
+      const i2 = cur().inst[id]; if (!i2 || (i.loc !== i2.loc)) { UI.close(v); return; }
+      const L = this.actions(id); const box = $('.acts', v); box.innerHTML = '';
+      L.forEach(a => {
+        if (a.sep) box.append(h(`<div class="sep">${a.sep}</div>`));
+        else if (a.counter) {
+          const r = h(`<div style="grid-column:1/-1" class="row"><span class="grow muted">Counters</span><button class="sm icon" data-d="-1">−</button><b style="min-width:32px;text-align:center;font-size:18px">${i2.ctr}</b><button class="sm icon" data-d="1">+</button></div>`);
+          r.onclick = e => { const d = +e.target.closest('[data-d]')?.dataset.d; if (!d) return; act(`Counter ${d > 0 ? '+1' : '−1'}: ${c.name} (${Math.max(0, cur().inst[id].ctr + d)})`, s2 => { s2.inst[id].ctr = Math.max(0, s2.inst[id].ctr + d); }); };
+          box.append(r);
+        } else {
+          const [label, fn, keep, cls] = a; const b = h(`<button class="${cls || ''}">${esc(label)}</button>`);
+          b.onclick = () => { if (!keep) UI.close(v); fn(); }; box.append(b);
+        }
+      });
+    };
+    draw();
+    Duel.refreshers.add(draw); v._onclose = () => Duel.refreshers.delete(draw);
+  },
+  /* ---------- pile viewer (generic list of instance ids) ---------- */
+  viewer(o) {
+    const v = UI.sheet(`<div class="hd"><b class="vt-title"></b>${o.deckSide != null ? '<button class="sm" data-shuf>Shuffle</button>' : ''}<button class="sm" data-x>Close</button></div>
+      <input placeholder="Filter by name or text" class="vf" style="margin-bottom:8px" ${o.noFilter ? 'hidden' : ''}>
+      <div class="muted tiny" style="margin-bottom:6px">Tap for actions · hold to read · drag sideways to place on the table</div>
+      <div class="body"><div class="grid vg"></div></div>`);
+    v.querySelector('.sheet').style.maxHeight = '78%';
+    $('[data-x]', v).onclick = () => UI.close(v);
+    if (o.deckSide != null) $('[data-shuf]', v).onclick = () => act(`Shuffle ${pname(o.deckSide)}'s Deck`, s => { shuffleArr(s.piles[o.deckSide].deck); });
+    const f = $('.vf', v); f.oninput = () => draw();
+    const draw = () => {
+      const s = cur(); let ids = o.list(s); if (!ids) { UI.close(v); return; }
+      $('.vt-title', v).textContent = `${o.title} (${ids.length})`;
+      const q = f.value.trim().toLowerCase();
+      if (q) ids = ids.filter(id => { const c = cardOf(s.inst[id]); return (c.name + ' ' + c.text + ' ' + typeLine(c)).toLowerCase().includes(q); });
+      const g = $('.vg', v); g.innerHTML = ids.map(id => { const i = s.inst[id]; return `<div class="thumb" data-id="${id}" style="touch-action:pan-y"><img data-c="${id}">${i.fd && i.loc === 'ban' ? '<div class="nm">face-down</div>' : ''}${i.loc === 'extra' && !i.fd ? '<div class="nm">face-up</div>' : ''}</div>`; }).join('') || '<div class="muted">Empty</div>';
+      this.fillThumbs(g, s);
+    };
+    draw(); Duel.refreshers.add(draw); v._onclose = () => Duel.refreshers.delete(draw);
+    let press = null, lpT = null;
+    $('.vg', v).addEventListener('pointerdown', e => {
+      const t = e.target.closest('.thumb'); if (!t) return;
+      press = { id: t.dataset.id, x: e.clientX, y: e.clientY, el: t };
+      lpT = setTimeout(() => { if (press) { press.long = true; this.full(cur().inst[press.id]); } }, 430);
+    });
+    $('.vg', v).addEventListener('pointermove', e => {
+      if (!press || press.long) return; const dx = e.clientX - press.x, dy = e.clientY - press.y;
+      if (Math.hypot(dx, dy) < 9) return; clearTimeout(lpT);
+      if (Math.abs(dx) > Math.abs(dy) * 0.9 || e.pointerType === 'mouse') { v.style.visibility = 'hidden'; this.hidden.push(v); Duel.startGhost(press.id, e, null); }
+      press = null;
+    });
+    $('.vg', v).addEventListener('pointerup', e => { clearTimeout(lpT); if (press && !press.long) this.card(press.id); press = null; });
+    $('.vg', v).addEventListener('pointercancel', () => { clearTimeout(lpT); press = null; });
+    return v;
+  },
+  resumeHidden() { this.hidden.forEach(v => { v.style.visibility = ''; }); this.hidden = []; },
+  pile(side, pile) {
+    if (pile !== 'deck') {
+      this.viewer({ title: `${pname(side)} ${PILES[pile]}`, list: s => s.piles[side][pile] });
+      return;
+    }
+    const s = cur(); const n = s.piles[side].deck.length; const top = s.piles[side].deck[0];
+    const topN = async (verb, fn) => { const k = await UI.prompt(`${verb} how many?`, '3', { num: true }); const m = parseInt(k); if (m > 0) fn(m); };
+    const v = UI.sheet(`<div class="hd"><b>${pname(side)} Deck (${n})</b></div><div class="body"><div class="acts">
+      <button data-a="draw" class="pri">Draw</button><button data-a="drawn">Draw…</button><button data-a="shuf">Shuffle</button>
+      <button data-a="search">Search</button><button data-a="view">View top…</button><button data-a="exc">Excavate…</button>
+      <button data-a="mill">Mill 1</button><button data-a="milln">Mill…</button><button data-a="rev">Reveal top</button>
+      <button data-a="ban">Banish top</button><button data-a="banfd">Banish top face-down</button><button data-a="field">Top card to table</button>
+    </div></div>`);
+    $$('button', v).forEach(b => { if (!n && b.dataset.a !== 'search') b.disabled = true; });
+    const nmTop = top ? nameOf(s.inst[top]) : '';
+    v.onclick = e => {
+      const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return; UI.close(v);
+      const draw = k => act(k === 1 ? `${pname(side)} draws ${nameOf(cur().inst[cur().piles[side].deck[0]])}` : `${pname(side)} draws ${k}`, s2 => { for (let j = 0; j < k && s2.piles[side].deck.length; j++) moveInst(s2, s2.piles[side].deck[0], { loc: 'hand', side }); });
+      const mill = k => act(`${pname(side)} mills ${k}`, s2 => { for (let j = 0; j < k && s2.piles[side].deck.length; j++) { const id = s2.piles[side].deck[0]; moveInst(s2, id, { loc: 'gy', side: s2.inst[id].owner }); } });
+      ({
+        draw: () => draw(1), drawn: () => topN('Draw', draw), shuf: () => act(`Shuffle ${pname(side)}'s Deck`, s2 => { shuffleArr(s2.piles[side].deck); }),
+        search: () => this.viewer({ title: `${pname(side)} Deck`, list: s2 => s2.piles[side].deck, deckSide: side }),
+        view: () => topN('View', k => this.viewer({ title: `Top ${k} of Deck`, list: s2 => s2.piles[side].deck.slice(0, k), noFilter: true })),
+        exc: () => topN('Excavate', k => { act(`Excavate ${k}`, () => { }); this.viewer({ title: `Excavated ${k}`, list: s2 => s2.piles[side].deck.slice(0, k), noFilter: true }); }),
+        mill: () => mill(1), milln: () => topN('Mill', mill),
+        rev: () => { act(`Reveal top: ${nmTop}`, () => { }); this.full(cur().inst[top]); },
+        ban: () => act(`Banish top: ${nmTop}`, s2 => moveInst(s2, top, { loc: 'ban', side })),
+        banfd: () => act(`Banish top face-down`, s2 => moveInst(s2, top, { loc: 'ban', side, fd: true })),
+        field: () => act(`Top card to table: ${nmTop}`, s2 => autoPlace(s2, top, { side, fd: true })),
+      })[a]();
+    };
+  },
+  handSheet(side) { this.viewer({ title: `${pname(side)} hand`, list: s => s.piles[side].hand, noFilter: true }); },
+  /* ---------- LP ---------- */
+  lpSheet(side) {
+    let amt = '';
+    const v = UI.sheet(`<div class="hd"><b>${pname(side)} Life Points</b></div><div class="lpdisp"><span id="lpv"></span><small id="lpa">Enter an amount</small></div>
+      <div class="row wrap" style="justify-content:center;margin-bottom:8px">${[-1000, -500, -100, 100, 500, 1000].map(n => `<button class="sm" data-q="${n}">${n > 0 ? '+' : '−'}${Math.abs(n)}</button>`).join('')}</div>
+      <div class="kp">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '00', 0, '⌫'].map(k => `<button data-k="${k}">${k}</button>`).join('')}</div>
+      <div class="row" style="margin-top:10px"><button class="grow danger" data-o="-">− Lose</button><button class="grow" data-o="+" style="color:var(--good)">+ Gain</button><button class="grow" data-o="=">= Set</button><button class="grow" data-o="h">½ Halve</button></div>`, { center: true });
+    const upd = () => { $('#lpv', v).textContent = cur().lp[side]; $('#lpa', v).textContent = amt ? `Amount: ${amt}` : 'Enter an amount'; };
+    upd();
+    const change = (nv, why) => { const o = cur().lp[side]; nv = Math.max(0, Math.round(nv)); if (nv === o) return; act(`${pname(side)} LP ${o} → ${nv} (${nv - o > 0 ? '+' : ''}${nv - o})${why ? ' ' + why : ''}`, s => { s.lp[side] = nv; }); upd(); if (nv === 0) toast(`${pname(side)} has 0 LP`); };
+    v.onclick = e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.k != null) { const k = b.dataset.k; amt = k === '⌫' ? amt.slice(0, -1) : (amt + k).replace(/^0+/, '').slice(0, 6); upd(); }
+      else if (b.dataset.q) change(cur().lp[side] + +b.dataset.q);
+      else if (b.dataset.o) {
+        const o = b.dataset.o, n = +amt || 0;
+        if (o === 'h') change(Math.ceil(cur().lp[side] / 2), '(halved)');
+        else if (!n && o !== '=') toast('Type an amount first');
+        else { change(o === '-' ? cur().lp[side] - n : o === '+' ? cur().lp[side] + n : n); amt = ''; upd(); }
+      }
+    };
+  },
+  statSheet(id) {
+    const v = UI.sheet(`<div class="hd"><b>ATK / DEF</b><button class="sm" data-x>Done</button></div><div class="body" id="stb"></div>`);
+    $('[data-x]', v).onclick = () => UI.close(v);
+    const draw = () => {
+      const i = cur().inst[id]; if (!i || i.loc !== 'table') { UI.close(v); return; } const c = cardOf(i);
+      const rowh = (k, base, mod) => `<h3>${k.toUpperCase()} · base ${base} · now <b style="color:${mod > 0 ? 'var(--good)' : mod < 0 ? 'var(--bad)' : 'var(--tx)'}">${num(base) == null ? base : num(base) + mod}</b></h3>
+        <div class="row wrap">${[-1000, -500, -100, 100, 500, 1000].map(n => `<button class="sm" data-k="${k}" data-n="${n}">${n > 0 ? '+' : '−'}${Math.abs(n)}</button>`).join('')}<button class="sm" data-k="${k}" data-set>Set…</button></div>`;
+      $('#stb', v).innerHTML = `<div class="muted small">${esc(c.name)}</div>` + rowh('atk', c.atk, i.am) + (c.frame === 'link' ? '' : rowh('def', c.def, i.dm)) +
+        `<div class="row" style="margin-top:14px"><button class="grow" data-reset>Reset to base</button></div>`;
+    };
+    draw(); Duel.refreshers.add(draw); v._onclose = () => Duel.refreshers.delete(draw);
+    v.onclick = async e => {
+      const b = e.target.closest('button'); if (!b) return; const i = cur().inst[id], c = cardOf(i);
+      if (b.dataset.reset != null) act(`Reset ATK/DEF: ${c.name}`, s => { s.inst[id].am = 0; s.inst[id].dm = 0; });
+      else if (b.dataset.n) { const k = b.dataset.k, n = +b.dataset.n; act(`${k.toUpperCase()} ${n > 0 ? '+' : ''}${n}: ${c.name}`, s => { s.inst[id][k === 'atk' ? 'am' : 'dm'] += n; }); }
+      else if (b.dataset.set != null) {
+        const k = b.dataset.k, base = num(c[k]); if (base == null) { toast('Base value is not a number'); return; }
+        const r = await UI.prompt(`Set ${k.toUpperCase()} to`, String(base + (k === 'atk' ? i.am : i.dm)), { num: true }); if (r == null || isNaN(+r)) return;
+        act(`${k.toUpperCase()} set to ${+r}: ${c.name}`, s => { s.inst[id][k === 'atk' ? 'am' : 'dm'] = +r - base; });
+      }
+    };
+  },
+  /* ---------- more ---------- */
+  more() {
+    const s = cur();
+    const v = UI.sheet(`<div class="hd"><b>Table tools</b></div><div class="body"><div class="acts">
+      <button data-a="token">Token…</button><button data-a="coin">Flip coin</button><button data-a="dice">Roll die</button>
+      <button data-a="notes">Duel notes</button><button data-a="arrows" ${s.arrows.length ? '' : 'disabled'}>Clear arrows</button><button data-a="log">Log & checkpoints</button>
+      <button data-a="restart">Restart…</button><button data-a="center">Recentre view</button><button data-a="settings">Table settings</button>
+    </div></div>`);
+    v.onclick = async e => {
+      const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return; UI.close(v);
+      if (a === 'token') this.tokenSheet();
+      if (a === 'coin') { const r = Math.random() < .5 ? 'Heads' : 'Tails'; act(`Coin flip: ${r}`, () => { }); this.bigResult('🪙', r); }
+      if (a === 'dice') { const r = 1 + Math.floor(Math.random() * 6); act(`Die roll: ${r}`, () => { }); this.bigResult('🎲', r); }
+      if (a === 'notes') { const t = await UI.prompt('Duel notes', cur().notes, { multi: true, ok: 'Save' }); if (t != null && t !== cur().notes) act('Edited duel notes', s2 => { s2.notes = t; }); }
+      if (a === 'arrows') act('Cleared arrows', s2 => { s2.arrows = []; });
+      if (a === 'log') this.logSheet();
+      if (a === 'restart') this.restart();
+      if (a === 'center') Duel.recenter();
+      if (a === 'settings') this.tableSettings();
+    };
+  },
+  bigResult(icon, r) {
+    const v = h(`<div class="viewer" style="justify-content:center"><div style="font-size:70px;animation:pop .4s">${icon}</div><div style="font-size:44px;font-weight:800;animation:pop .5s">${r}</div><div class="muted tiny" style="margin-top:18px">Tap to close</div></div>`);
+    v.onclick = () => v.remove(); document.body.append(v); setTimeout(() => v.remove(), 2600);
+  },
+  tableSettings() {
+    const v = UI.sheet(`<div class="hd"><b>Table settings</b></div><div class="col">
+      <label class="row"><input type="checkbox" id="ts-flip" ${Settings.autoFlip ? 'checked' : ''}><span class="grow">Spin table to the active player at End turn</span></label>
+      <label class="row"><input type="checkbox" id="ts-snap" ${Settings.snap ? 'checked' : ''}><span class="grow">Snap cards to zones</span></label>
+      <label class="row"><input type="checkbox" id="ts-anim" ${Settings.anim ? 'checked' : ''}><span class="grow">Animations</span></label></div>`);
+    v.onchange = () => { Settings.autoFlip = $('#ts-flip', v).checked; Settings.snap = $('#ts-snap', v).checked; Settings.anim = $('#ts-anim', v).checked; saveSettings(); };
+  },
+  tokenSheet() {
+    const v = UI.sheet(`<div class="hd"><b>Create token</b></div><div class="body col">
+      <label class="f">Name<input id="tk-n" value="Token"></label>
+      <div class="stat-row"><label class="f">ATK<input id="tk-a" value="0" inputmode="numeric"></label><label class="f">DEF<input id="tk-d" value="0" inputmode="numeric"></label><label class="f">Level<input id="tk-l" value="1" inputmode="numeric"></label></div>
+      <div class="stat-row"><label class="f">Attribute<select id="tk-at">${Object.keys(ATTRS).map(a => `<option>${a}</option>`).join('')}</select></label>
+      <label class="f">How many<select id="tk-c">${[1, 2, 3, 4, 5].map(n => `<option>${n}</option>`).join('')}</select></label>
+      <label class="f">Side<select id="tk-s"><option value="${D.view}">${pname(D.view)}</option><option value="${1 - D.view}">${pname(1 - D.view)}</option></select></label></div>
+      <button class="pri" id="tk-go">Create</button></div>`);
+    $('#tk-go', v).onclick = () => {
+      const tok = { name: $('#tk-n', v).value.trim() || 'Token', atk: +$('#tk-a', v).value || 0, def: +$('#tk-d', v).value || 0, level: +$('#tk-l', v).value || 1, attr: $('#tk-at', v).value };
+      const n = +$('#tk-c', v).value, side = +$('#tk-s', v).value; UI.close(v);
+      act(`Create ${n} × ${tok.name}`, s => { for (let k = 0; k < n; k++) { const id = newInst(s, null, side, 'limbo', { tok }); const z = freeZone(s, side, 'm'); moveInst(s, id, { loc: 'table', x: z.x, y: z.y, face: side }); } });
+    };
+  },
+  endTurn() {
+    const s = cur(); const nx = 1 - s.active;
+    act(`End turn → Turn ${s.turn + 1} (${pname(nx)})`, s2 => { s2.turn++; s2.phase = 0; s2.active = nx; s2.arrows = []; });
+    if (Settings.autoFlip && D.view !== nx) setTimeout(() => Duel.flip(), 150);
+    else toast(`Turn ${s.turn + 1} · ${pname(nx)}`);
+  },
+  async restart() {
+    const r = await UI.choose('Restart the duel', [{ label: 'Same opening hand', value: 'same' }, { label: 'New shuffle and opening hand', value: 'new' }]);
+    if (r === 'same') act('Restart (same opening hand)', () => clone(D.meta.opening));
+    if (r === 'new') { const s = buildOpening(D.meta.setup); D.meta.opening = clone(s); act('Restart (new opening hand)', () => s); }
+  },
+  /* ---------- log ---------- */
+  logHtml() {
+    const H = D.meta.hist; let out = ''; let lastT = null;
+    for (let n = H.length - 1; n >= 0; n--) {
+      const e = H[n];
+      out += `<div class="logl ${n === D.hi ? 'cur' : ''} ${n > D.hi ? 'fut' : ''}" data-n="${n}"><span class="n">${n}</span><span class="grow">${esc(e.l)}</span><span class="muted tiny">T${e.t}</span></div>`;
+      lastT = e.t;
+    }
+    return out;
+  },
+  cpHtml() {
+    return (D.meta.cps || []).map((c, k) => `<div class="li" style="padding:6px 10px"><div class="t"><b>${esc(c.name)}</b><span class="muted tiny">Turn ${c.state.turn} · ${new Date(c.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></div>
+      <button class="sm" data-cl="${k}">Load</button><button class="sm ghost danger" data-cd="${k}">✕</button></div>`).join('') || '<div class="muted small">No checkpoints yet.</div>';
+  },
+  bindLog(root, isSheet) {
+    root.addEventListener('click', async e => {
+      const l = e.target.closest('[data-n]'); if (l) { goto(+l.dataset.n); return; }
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.cl != null) { const cp = D.meta.cps[+b.dataset.cl]; act(`Load checkpoint: ${cp.name}`, () => clone(cp.state)); if (isSheet) UI.closeAll(); }
+      if (b.dataset.cd != null) { if (await UI.confirm('Delete this checkpoint?', 'Delete', true)) { D.meta.cps.splice(+b.dataset.cd, 1); saveMeta(); this.renderSideLog(); Duel.refreshers.forEach(f => f()); } }
+      if (b.dataset.cpadd != null) { const n = await UI.prompt('Checkpoint name', `Turn ${cur().turn} ${PHASES[cur().phase][1]}`); if (n) { D.meta.cps.push({ name: n, state: clone(cur()), at: Date.now() }); saveMeta(); toast('Checkpoint saved'); this.renderSideLog(); Duel.refreshers.forEach(f => f()); } }
+      if (b.dataset.rs != null) this.restart();
+      if (b.dataset.u != null) undo(); if (b.dataset.r != null) redo();
+    });
+  },
+  logSheet() {
+    const v = UI.sheet(`<div class="hd"><b>Duel log</b><button class="sm" data-u>${ICON.undo}</button><button class="sm" data-r>${ICON.redo}</button></div>
+      <div class="body"><h3 style="margin-top:4px">Checkpoints</h3><div id="lcp"></div><div class="row" style="margin:8px 0"><button class="sm grow" data-cpadd>+ Save checkpoint</button><button class="sm grow" data-rs>Restart…</button></div>
+      <h3>History · tap a line to rewind</h3><div id="llog"></div></div>`);
+    const draw = () => { $('#lcp', v).innerHTML = this.cpHtml(); $('#llog', v).innerHTML = this.logHtml(); };
+    draw(); this.bindLog(v, true); Duel.refreshers.add(draw); v._onclose = () => Duel.refreshers.delete(draw);
+  },
+  renderSideLog() {
+    const el = $('#sidelog'); if (!el || getComputedStyle(el).display === 'none' || !D.meta) return;
+    if (!el.dataset.b) {
+      el.dataset.b = 1;
+      el.innerHTML = `<div class="bar" style="min-height:44px"><h2 style="font-size:15px">Duel log</h2><button class="sm" data-cpadd>+ Checkpoint</button><button class="sm" data-rs>Restart</button></div>
+        <div class="scroll" style="padding-top:0"><div id="scp"></div><h3>History</h3><div id="slog"></div></div>`;
+      this.bindLog(el, false);
+    }
+    $('#scp', el).innerHTML = this.cpHtml(); $('#slog', el).innerHTML = this.logHtml();
+  },
+};
+
+/* ===== Screens ===== */
+const Screens = {
+  cur: 'title',
+  go(name, arg) {
+    UI.closeAll();
+    $$('.screen').forEach(s => s.classList.toggle('show', s.id === 'scr-' + name));
+    this.cur = name;
+    const r = { title: Title.render, decks: Decks.render, builder: Builder.render, cards: Cards.render, editor: Editor.render, settings: SettingsScr.render }[name];
+    if (r) r(arg);
+  },
+};
+const FRAME_ORDER = ['normal', 'effect', 'ritual', 'token', 'fusion', 'synchro', 'xyz', 'link', 'spell', 'trap'];
+const cardSort = (a, b) => {
+  const ca = Lib.cards.get(a), cb = Lib.cards.get(b);
+  const ka = ca ? (isST(ca) ? FRAME_ORDER.indexOf(ca.frame) * 100 : FRAME_ORDER.indexOf(ca.frame) * 100 - (+ca.level || 0)) : 9999;
+  const kb = cb ? (isST(cb) ? FRAME_ORDER.indexOf(cb.frame) * 100 : FRAME_ORDER.indexOf(cb.frame) * 100 - (+cb.level || 0)) : 9999;
+  return ka - kb || (ca?.name || '').localeCompare(cb?.name || '');
+};
+const thumbHtml = (cid, extra = '') => `<div class="thumb" data-cid="${cid}">${extra}<img data-face="${cid}"></div>`;
+function fillFaces(root) { $$('img[data-face]', root).forEach(im => { const c = Lib.cards.get(im.dataset.face); if (c) setFace(im, c); else im.src = Faces.getBack(); }); }
+/* long-press / tap helper for grids */
+function bindTapHold(root, sel, onTap, onHold) {
+  let p = null, t = null;
+  root.addEventListener('pointerdown', e => { const el = e.target.closest(sel); if (!el) return; p = { el, x: e.clientX, y: e.clientY }; t = setTimeout(() => { if (p) { p.long = true; onHold(p.el); } }, 430); });
+  root.addEventListener('pointermove', e => { if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 10) { clearTimeout(t); p = null; } });
+  root.addEventListener('pointerup', () => { clearTimeout(t); if (p && !p.long) onTap(p.el); p = null; });
+  root.addEventListener('pointercancel', () => { clearTimeout(t); p = null; });
+}
+
+/* ----- Title ----- */
+const Title = {
+  async render() {
+    const scr = $('#scr-title');
+    const has = Settings.lastDuel && await DB.get('duels', Settings.lastDuel);
+    scr.innerHTML = `<img class="logo" src="${Faces.getBack()}" style="width:92px;height:134px;border-radius:10px">
+      <div class="title-name">Duel Simulator</div><div class="muted small">Solo combo testing table</div>
+      <div class="menu-list">
+        <button class="pri" id="t-new">New duel</button>
+        <button id="t-resume" ${has ? '' : 'disabled'}>Resume${has ? `<span class="muted small">· ${esc(has.name)}</span>` : ''}</button>
+        <button id="t-decks">Decks</button>
+        <button id="t-cards">Card creator</button>
+        <button id="t-settings">Settings</button>
+        <button class="ghost sm" id="t-saved" style="min-height:36px">Saved duels</button>
+      </div>`;
+    $('#t-new').onclick = () => Title.newDuel();
+    $('#t-resume').onclick = () => loadDuel(Settings.lastDuel);
+    $('#t-decks').onclick = () => Screens.go('decks');
+    $('#t-cards').onclick = () => Screens.go('cards');
+    $('#t-settings').onclick = () => Screens.go('settings');
+    $('#t-saved').onclick = () => Title.saved();
+  },
+  newDuel() {
+    const decks = [...Lib.decks.values()].sort((a, b) => a.name.localeCompare(b.name));
+    if (!decks.length) { toast('Create a deck first'); Screens.go('decks'); return; }
+    const opt = (sel) => decks.map(d => `<option value="${d.id}" ${d.id === sel ? 'selected' : ''}>${esc(d.name)} (${d.main.length})</option>`).join('');
+    const v = UI.sheet(`<div class="hd"><b>New duel</b></div><div class="body col">
+      <label class="f">Player 1 deck<select id="nd-0">${opt(Settings.lastDeck || decks[0].id)}</select></label>
+      <label class="f">Player 2 deck<select id="nd-1"><option value="">No deck (empty side)</option>${opt('-')}</select></label>
+      <div class="stat-row"><label class="f">Goes first<select id="nd-f"><option value="0">Player 1</option><option value="1">Player 2</option></select></label>
+      <label class="f">Starting LP<input id="nd-lp" inputmode="numeric" value="${Settings.lp}"></label>
+      <label class="f">Opening hand<input id="nd-h" inputmode="numeric" value="${Settings.handSize}"></label></div>
+      <div class="muted small" id="nd-warn"></div>
+      <button class="pri" id="nd-go">Start duel</button></div>`);
+    const warn = () => { const d = Lib.decks.get($('#nd-0', v).value); $('#nd-warn', v).textContent = d && d.main.length < 40 ? `Note: this Main Deck has ${d.main.length} cards (under 40).` : ''; };
+    $('#nd-0', v).onchange = warn; warn();
+    $('#nd-go', v).onclick = async () => {
+      const setup = { decks: [$('#nd-0', v).value, $('#nd-1', v).value || null], first: +$('#nd-f', v).value, lp: Math.max(1, parseInt($('#nd-lp', v).value) || 8000), hand: clamp(parseInt($('#nd-h', v).value) || 0, 0, 20) };
+      Settings.lastDeck = setup.decks[0]; saveSettings();
+      UI.close(v); await startDuel(setup);
+    };
+  },
+  async saved() {
+    const list = (await DB.all('duels')).sort((a, b) => b.updated - a.updated);
+    const v = UI.sheet(`<div class="hd"><b>Saved duels</b></div><div class="body">${list.map(d => `<div class="li"><div class="t"><b>${esc(d.name)}</b><span class="muted tiny">${new Date(d.updated).toLocaleString()} · ${d.hist.length} actions</span></div>
+      <button class="sm" data-l="${d.id}">Open</button><button class="sm ghost danger" data-d="${d.id}">✕</button></div>`).join('') || '<div class="muted">No saved duels yet.</div>'}</div>`);
+    v.onclick = async e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.l) { UI.close(v); loadDuel(b.dataset.l); }
+      if (b.dataset.d && await UI.confirm('Delete this saved duel?', 'Delete', true)) { await deleteDuel(b.dataset.d); UI.close(v); Title.saved(); Title.render(); }
+    };
+  },
+};
+
+/* ----- Deck list ----- */
+const Decks = {
+  render() {
+    const scr = $('#scr-decks');
+    const decks = [...Lib.decks.values()].sort((a, b) => a.name.localeCompare(b.name));
+    scr.innerHTML = `<div class="bar"><button class="icon ghost" id="dk-back">${ICON.back}</button><h2>Decks</h2><button class="sm" id="dk-imp">Import</button><button class="sm pri" id="dk-new">+ New</button></div>
+      <div class="scroll">${decks.map(d => `<div class="li" data-id="${d.id}"><div class="thumb" style="width:44px;flex:none">${d.main[0] ? `<img data-face="${d.main[0]}">` : ''}</div>
+        <div class="t"><b>${esc(d.name)}</b><span class="muted small">Main ${d.main.length} · Extra ${d.extra.length} · Side ${d.side.length}</span></div>
+        <button class="sm" data-edit>Edit</button><button class="sm icon ghost" data-more>${ICON.more}</button></div>`).join('') || '<div class="muted">No decks yet. Tap + New.</div>'}
+        <div class="muted small" style="margin-top:14px">Import accepts deck files exported from this app, and .ydk lists (cards are created as blanks named by their code, so you can add images later).</div></div>`;
+    fillFaces(scr);
+    $('#dk-back').onclick = () => Screens.go('title');
+    $('#dk-new').onclick = async () => { const n = await UI.prompt('Deck name', 'New Deck'); if (!n) return; const d = { id: uid('d'), name: n.trim() || 'New Deck', main: [], extra: [], side: [] }; await saveDeck(d); Screens.go('builder', d.id); };
+    $('#dk-imp').onclick = () => Decks.importFile();
+    scr.querySelector('.scroll').onclick = async e => {
+      const row = e.target.closest('.li'); if (!row) return; const id = row.dataset.id, d = Lib.decks.get(id);
+      if (e.target.closest('[data-more]')) {
+        const a = await UI.choose(d.name, [{ label: 'Copy', value: 'copy' }, { label: 'Rename', value: 'ren' }, { label: 'Export / share file', value: 'exp' }, { label: 'Delete', value: 'del', cls: 'danger' }]);
+        if (a === 'copy') { await saveDeck({ ...clone(d), id: uid('d'), name: d.name + ' (copy)' }); Decks.render(); }
+        if (a === 'ren') { const n = await UI.prompt('Rename deck', d.name); if (n) { d.name = n.trim(); await saveDeck(d); Decks.render(); } }
+        if (a === 'exp') Decks.exportDeck(d);
+        if (a === 'del' && await UI.confirm(`Delete "${d.name}"?`, 'Delete', true)) { await deleteDeck(id); Decks.render(); }
+      } else Screens.go('builder', id);
+    };
+  },
+  exportDeck(d) {
+    const ids = new Set([...d.main, ...d.extra, ...d.side]);
+    const cards = [...ids].map(i => Lib.cards.get(i)).filter(Boolean);
+    saveFile(d.name.replace(/[^\w\- ]+/g, '').trim() + '.deck.json', JSON.stringify({ format: 'duelsim-deck', v: 1, deck: d, cards }));
+  },
+  async importFile() {
+    const [f] = await pickFiles('.json,.ydk,application/json,text/plain', false); if (!f) return;
+    try {
+      const txt = await readText(f);
+      if (/^\s*[#!]/m.test(txt) && /#main/i.test(txt)) return Decks.importYdk(txt, f.name.replace(/\.ydk$/i, ''));
+      const j = JSON.parse(txt);
+      if (j.format === 'duelsim-backup') { toast('That is a full backup. Use Settings → Import backup.'); return; }
+      if (j.format !== 'duelsim-deck') throw new Error('Not a deck file');
+      const entries = []; for (const c of j.cards || []) if (!Lib.cards.has(c.id)) { Lib.cards.set(c.id, c); entries.push([c.id, c]); }
+      if (entries.length) await DB.putMany('cards', entries);
+      const d = { ...j.deck }; if (Lib.decks.has(d.id)) { d.id = uid('d'); d.name += ' (imported)'; }
+      await saveDeck(d); toast(`Imported "${d.name}" (${entries.length} new cards)`); Decks.render();
+    } catch (e) { toast('Could not import: ' + e.message); }
+  },
+  async importYdk(txt, name) {
+    const d = { id: uid('d'), name: name || 'Imported Deck', main: [], extra: [], side: [] }; let sec = 'main'; const made = [];
+    const byCode = new Map([...Lib.cards.values()].filter(c => c.code).map(c => [c.code, c.id]));
+    for (const raw of txt.split(/\r?\n/)) {
+      const l = raw.trim(); if (!l) continue;
+      if (/^#main/i.test(l)) { sec = 'main'; continue; } if (/^#extra/i.test(l)) { sec = 'extra'; continue; } if (/^!side/i.test(l)) { sec = 'side'; continue; }
+      if (!/^\d+$/.test(l)) continue;
+      let id = byCode.get(l);
+      if (!id) { const c = Object.assign(newCard(), { name: 'Card ' + l, code: l, frame: sec === 'extra' ? 'fusion' : 'effect', text: 'Placeholder from .ydk import. Add an image named ' + l + '.jpg via Card creator → Import images.' }); id = c.id; byCode.set(l, id); Lib.cards.set(id, c); made.push([id, c]); }
+      d[sec].push(id);
+    }
+    if (made.length) await DB.putMany('cards', made);
+    await saveDeck(d); toast(`Imported ${d.main.length + d.extra.length + d.side.length} cards into "${d.name}"`); Decks.render();
+  },
+};
+
+/* ----- Deck builder ----- */
+const Builder = {
+  id: null, tab: 'main', q: '', filter: 'all', toSide: false,
+  limits: { main: [40, 60], extra: [0, 15], side: [0, 15] },
+  render(id) {
+    if (id) { Builder.id = id; Builder.tab = 'main'; }
+    const d = Lib.decks.get(Builder.id); if (!d) { Screens.go('decks'); return; }
+    const scr = $('#scr-builder');
+    scr.innerHTML = `<div class="bar"><button class="icon ghost" id="b-back">${ICON.back}</button><h2 id="b-name">${esc(d.name)}</h2>
+        <button class="sm ${d.ignoreLimits ? 'on' : ''}" id="b-lim">${d.ignoreLimits ? 'Limits off' : 'Limits on'}</button></div>
+      <div class="split">
+        <div class="top"><div style="padding:0 12px" class="col">
+          <div class="seg" id="b-tabs">${['main', 'extra', 'side'].map(t => `<button data-t="${t}" class="${Builder.tab === t ? 'on' : ''}">${t[0].toUpperCase() + t.slice(1)} <span id="b-c-${t}"></span></button>`).join('')}</div>
+          <div class="muted tiny">Tap a card for options · hold to read</div></div>
+          <div class="scroll" id="b-deck"></div></div>
+        <div class="bot"><div style="padding:8px 12px 0" class="col">
+          <div class="row"><input id="b-q" placeholder="Search your cards" value="${esc(Builder.q)}"><button class="sm ${Builder.toSide ? 'on' : ''}" id="b-side">→ Side</button></div>
+          <div class="chips" id="b-f">${[['all', 'All'], ['mon', 'Monsters'], ['spell', 'Spells'], ['trap', 'Traps'], ['extra', 'Extra'], ['mine', 'My cards']].map(([k, l]) => `<button class="chip ${Builder.filter === k ? 'on' : ''}" data-f="${k}">${l}</button>`).join('')}</div>
+          <div class="muted tiny">Tap to add${Builder.toSide ? ' to Side' : ' (Extra Deck cards go to Extra)'} · hold to read</div></div>
+          <div class="scroll" id="b-pool"></div></div>
+      </div>`;
+    $('#b-back').onclick = () => Screens.go('decks');
+    $('#b-name').onclick = async () => { const n = await UI.prompt('Rename deck', d.name); if (n) { d.name = n.trim(); await saveDeck(d); $('#b-name').textContent = d.name; } };
+    $('#b-lim').onclick = async () => { d.ignoreLimits = !d.ignoreLimits; await saveDeck(d); Builder.render(); };
+    $('#b-tabs').onclick = e => { const t = e.target.closest('[data-t]')?.dataset.t; if (t) { Builder.tab = t; $$('#b-tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); Builder.drawDeck(); } };
+    $('#b-side').onclick = e => { Builder.toSide = !Builder.toSide; e.currentTarget.classList.toggle('on', Builder.toSide); };
+    $('#b-q').oninput = e => { Builder.q = e.target.value; Builder.drawPool(); };
+    $('#b-f').onclick = e => { const f = e.target.closest('[data-f]')?.dataset.f; if (f) { Builder.filter = f; $$('#b-f .chip').forEach(b => b.classList.toggle('on', b.dataset.f === f)); Builder.drawPool(); } };
+    bindTapHold($('#b-pool'), '.thumb', el => Builder.add(el.dataset.cid), el => Menus.full(null, Lib.cards.get(el.dataset.cid)));
+    bindTapHold($('#b-deck'), '.thumb', el => Builder.deckMenu(el.dataset.cid), el => Menus.full(null, Lib.cards.get(el.dataset.cid)));
+    Builder.drawDeck(); Builder.drawPool();
+  },
+  counts() {
+    const d = Lib.decks.get(Builder.id);
+    for (const t of ['main', 'extra', 'side']) {
+      const n = d[t].length, [lo, hi] = Builder.limits[t]; const el = $('#b-c-' + t);
+      if (el) { el.textContent = n; el.className = (n < lo || n > hi) ? 'bad' : ''; }
+    }
+  },
+  drawDeck() {
+    const d = Lib.decks.get(Builder.id); const arr = d[Builder.tab]; const cnt = {};
+    arr.forEach(c => cnt[c] = (cnt[c] || 0) + 1);
+    const ids = Object.keys(cnt).sort(cardSort);
+    $('#b-deck').innerHTML = ids.length ? `<div class="grid">${ids.map(c => thumbHtml(c, `<div class="cnt">×${cnt[c]}</div>`)).join('')}</div>` : `<div class="muted small">The ${Builder.tab} deck is empty. Tap cards below to add them.</div>`;
+    $$('#b-deck .thumb').forEach(t => t.append(t.querySelector('.cnt')));
+    fillFaces($('#b-deck')); Builder.counts();
+  },
+  pool() {
+    const q = Builder.q.trim().toLowerCase();
+    return [...Lib.cards.values()].filter(c => {
+      if (q && !(c.name + ' ' + (c.text || '') + ' ' + typeLine(c)).toLowerCase().includes(q)) return false;
+      return ({ all: true, mon: isMonster(c) && !isExtraType(c), spell: c.frame === 'spell', trap: c.frame === 'trap', extra: isExtraType(c), mine: !c.preset })[Builder.filter];
+    }).map(c => c.id).sort(cardSort);
+  },
+  drawPool() {
+    const ids = Builder.pool();
+    $('#b-pool').innerHTML = ids.length ? `<div class="grid">${ids.map(c => thumbHtml(c, `<div class="nm">${esc(Lib.cards.get(c).name)}</div>`)).join('')}</div>` : '<div class="muted small">No cards match. Make some in Card creator.</div>';
+    $$('#b-pool .thumb').forEach(t => t.append(t.querySelector('.nm')));
+    fillFaces($('#b-pool'));
+  },
+  async add(cid, where) {
+    const d = Lib.decks.get(Builder.id), c = Lib.cards.get(cid); if (!c) return;
+    where = where || (Builder.toSide ? 'side' : isExtraType(c) ? 'extra' : 'main');
+    if (!d.ignoreLimits) {
+      const copies = [...d.main, ...d.extra, ...d.side].filter(x => x === cid).length;
+      if (copies >= 3) { toast('Max 3 copies (turn limits off to allow more)'); return; }
+      if (d[where].length >= Builder.limits[where][1]) { toast(`${where[0].toUpperCase() + where.slice(1)} Deck is full`); return; }
+    }
+    d[where].push(cid); await saveDeck(d);
+    if (Builder.tab !== where) { Builder.tab = where; $$('#b-tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === where)); }
+    Builder.drawDeck(); toast(`${c.name} → ${where}`);
+  },
+  async deckMenu(cid) {
+    const d = Lib.decks.get(Builder.id), c = Lib.cards.get(cid), t = Builder.tab;
+    const opts = [{ label: 'Remove one', value: 'rm' }, { label: 'Add one more', value: 'add' }];
+    if (t !== 'side') opts.push({ label: 'Move one to Side', value: 'side' }); else opts.push({ label: `Move one to ${isExtraType(c) ? 'Extra' : 'Main'}`, value: 'back' });
+    opts.push({ label: 'Remove all copies', value: 'rmall', cls: 'danger' }, { label: 'View card', value: 'view' });
+    const a = await UI.choose(c ? c.name : 'Card', opts); if (!a) return;
+    const rm1 = () => { const k = d[t].indexOf(cid); if (k >= 0) d[t].splice(k, 1); };
+    if (a === 'rm') rm1();
+    if (a === 'rmall') d[t] = d[t].filter(x => x !== cid);
+    if (a === 'add') { await Builder.add(cid, t); return; }
+    if (a === 'side') { rm1(); d.side.push(cid); }
+    if (a === 'back') { rm1(); d[isExtraType(c) ? 'extra' : 'main'].push(cid); }
+    if (a === 'view') { Menus.full(null, c); return; }
+    await saveDeck(d); Builder.drawDeck();
+  },
+};
+
+/* ----- Card library ----- */
+const Cards = {
+  q: '', filter: 'all',
+  render() {
+    const scr = $('#scr-cards');
+    scr.innerHTML = `<div class="bar"><button class="icon ghost" id="c-back">${ICON.back}</button><h2>Card creator</h2><button class="sm" id="c-imp">Import images</button><button class="sm pri" id="c-new">+ New</button></div>
+      <div style="padding:0 14px" class="col"><input id="c-q" placeholder="Search" value="${esc(Cards.q)}">
+      <div class="chips" id="c-f">${[['all', 'All'], ['mon', 'Monsters'], ['spell', 'Spells'], ['trap', 'Traps'], ['extra', 'Extra'], ['mine', 'My cards'], ['preset', 'Presets']].map(([k, l]) => `<button class="chip ${Cards.filter === k ? 'on' : ''}" data-f="${k}">${l}</button>`).join('')}</div></div>
+      <div class="scroll" id="c-grid"></div>`;
+    $('#c-back').onclick = () => Screens.go('title');
+    $('#c-new').onclick = () => Screens.go('editor', newCard());
+    $('#c-imp').onclick = () => Cards.bulkImport();
+    $('#c-q').oninput = e => { Cards.q = e.target.value; Cards.draw(); };
+    $('#c-f').onclick = e => { const f = e.target.closest('[data-f]')?.dataset.f; if (f) { Cards.filter = f; $$('#c-f .chip').forEach(b => b.classList.toggle('on', b.dataset.f === f)); Cards.draw(); } };
+    bindTapHold($('#c-grid'), '.thumb', el => Screens.go('editor', clone(Lib.cards.get(el.dataset.cid))), el => Menus.full(null, Lib.cards.get(el.dataset.cid)));
+    Cards.draw();
+  },
+  draw() {
+    const q = Cards.q.trim().toLowerCase();
+    const ids = [...Lib.cards.values()].filter(c => (!q || (c.name + ' ' + (c.text || '')).toLowerCase().includes(q)) &&
+      ({ all: true, mon: isMonster(c) && !isExtraType(c), spell: c.frame === 'spell', trap: c.frame === 'trap', extra: isExtraType(c), mine: !c.preset, preset: !!c.preset })[Cards.filter]).map(c => c.id).sort(cardSort);
+    $('#c-grid').innerHTML = `<div class="grid">${ids.map(c => thumbHtml(c, `<div class="nm">${esc(Lib.cards.get(c).name)}</div>`)).join('')}</div>` + (ids.length ? '' : '<div class="muted">No cards.</div>');
+    $$('#c-grid .thumb').forEach(t => t.append(t.querySelector('.nm')));
+    fillFaces($('#c-grid'));
+  },
+  async bulkImport() {
+    const files = await pickFiles('image/*', true); if (!files.length) return;
+    const kind = await UI.choose(`Import ${files.length} card picture${files.length > 1 ? 's' : ''} as…`, [
+      { label: 'Main Deck monsters', value: 'effect' }, { label: 'Spells', value: 'spell' }, { label: 'Traps', value: 'trap' }, { label: 'Extra Deck monsters', value: 'fusion' }]);
+    if (!kind) return;
+    toast('Importing…');
+    const byKey = new Map(); for (const c of Lib.cards.values()) { if (c.code) byKey.set(c.code, c); byKey.set(c.name.toLowerCase(), c); }
+    let made = 0, upd = 0;
+    for (const f of files) {
+      try {
+        const im = await fileToImage(f);
+        const W = im.naturalWidth, H = im.naturalHeight, tr = 59 / 86; let sw = W, sh = H;
+        if (W / H > tr) sw = H * tr; else sh = W / tr;
+        const data = shrinkImage(im, 480, 700, { sx: (W - sw) / 2, sy: (H - sh) / 2, sw, sh, outW: 480, outH: 700 });
+        const base = f.name.replace(/\.[^.]+$/, ''), nm = base.replace(/[_]+/g, ' ').trim();
+        const ex = byKey.get(base) || byKey.get(nm.toLowerCase());
+        if (ex) { ex.image = data; ex.imageMode = 'full'; await saveCard(ex); upd++; }
+        else { const c = Object.assign(newCard(), { name: nm || 'Imported card', frame: kind, image: data, imageMode: 'full', stype: 'Normal' }); await saveCard(c); made++; }
+      } catch (e) { console.warn(e); }
+    }
+    toast(`Added ${made} card${made === 1 ? '' : 's'}${upd ? `, updated ${upd}` : ''}`); Cards.draw();
+  },
+};
+
+/* ----- Card editor ----- */
+const Editor = {
+  c: null, srcImg: null, t: null,
+  render(card) {
+    if (card) { Editor.c = card; Editor.srcImg = null; }
+    const c = Editor.c; const scr = $('#scr-editor');
+    const isNew = !Lib.cards.has(c.id);
+    scr.innerHTML = `<div class="bar"><button class="icon ghost" id="e-back">${ICON.back}</button><h2>${isNew ? 'New card' : 'Edit card'}</h2><button class="pri sm" id="e-save">Save</button></div>
+      <div class="scroll"><div class="creator">
+        <div class="pv"><canvas id="e-pv" width="420" height="612"></canvas>
+          <div class="col"><button class="sm" id="e-img">${c.image ? 'Change picture' : 'Add picture'}</button>
+          ${c.image ? '<button class="sm ghost danger" id="e-noimg">Remove picture</button>' : ''}
+          <div class="seg" id="e-mode"><button data-m="art" class="${c.imageMode !== 'full' ? 'on' : ''}">Art in frame</button><button data-m="full" class="${c.imageMode === 'full' ? 'on' : ''}">Whole card</button></div>
+          <div class="muted tiny">“Whole card” uses your picture as the entire card face, such as a scan.</div></div></div>
+        <div class="fm" id="e-form"></div></div>
+        ${isNew ? '' : '<div class="row" style="margin-top:18px"><button class="grow" id="e-dup">Duplicate</button><button class="grow danger" id="e-del">Delete</button></div>'}
+      </div>`;
+    Editor.form();
+    $('#e-back').onclick = () => Screens.go('cards');
+    $('#e-save').onclick = async () => { Editor.read(); await saveCard(Editor.c); toast('Saved'); Screens.go('cards'); };
+    $('#e-img').onclick = () => Editor.pickImage();
+    if ($('#e-noimg')) $('#e-noimg').onclick = () => { c.image = null; Editor.render(); };
+    $('#e-mode').onclick = async e => {
+      const m = e.target.closest('[data-m]')?.dataset.m; if (!m || m === (c.imageMode || 'art')) return;
+      c.imageMode = m; $$('#e-mode button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+      if (c.image) { const im = Editor.srcImg || await srcToImage(c.image).catch(() => null); if (im) await Editor.crop(im); }
+      Editor.preview();
+    };
+    if ($('#e-dup')) $('#e-dup').onclick = async () => { Editor.read(); const d = { ...clone(Editor.c), id: uid('c'), name: Editor.c.name + ' (copy)', preset: false }; await saveCard(d); toast('Duplicated'); Screens.go('editor', clone(d)); };
+    if ($('#e-del')) $('#e-del').onclick = async () => {
+      const used = [...Lib.decks.values()].filter(d => [...d.main, ...d.extra, ...d.side].includes(c.id));
+      if (!await UI.confirm(`Delete "${c.name}"?${used.length ? ` It is used in ${used.length} deck(s); it will be removed from them.` : ''}`, 'Delete', true)) return;
+      for (const d of used) { d.main = d.main.filter(x => x !== c.id); d.extra = d.extra.filter(x => x !== c.id); d.side = d.side.filter(x => x !== c.id); await saveDeck(d); }
+      await deleteCard(c.id); Screens.go('cards');
+    };
+    Editor.preview();
+  },
+  form() {
+    const c = Editor.c, mon = isMonster(c), st = isST(c);
+    const f = $('#e-form');
+    f.innerHTML = `
+      <label class="f">Name<input data-k="name" value="${esc(c.name)}"></label>
+      <div class="stat-row"><label class="f">Card type<select data-k="frame">${Object.entries(FRAMES).map(([k, v]) => `<option value="${k}" ${c.frame === k ? 'selected' : ''}>${v.label}${k === 'spell' || k === 'trap' ? '' : ' monster'}</option>`).join('')}</select></label>
+      ${mon ? `<label class="f">Attribute<select data-k="attr">${Object.keys(ATTRS).map(a => `<option ${c.attr === a ? 'selected' : ''}>${a}</option>`).join('')}</select></label>` : `<label class="f">${c.frame === 'spell' ? 'Spell' : 'Trap'} type<select data-k="stype">${(c.frame === 'spell' ? SPELL_TYPES : TRAP_TYPES).map(t => `<option ${c.stype === t ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`}</div>
+      ${mon ? `
+      <div class="stat-row">${c.frame !== 'link' ? `<label class="f">${c.frame === 'xyz' ? 'Rank' : 'Level'}<input data-k="level" inputmode="numeric" value="${esc(c.level)}"></label>` : ''}
+        <label class="f">Monster type<input data-k="race" value="${esc(c.race)}" placeholder="e.g. Dragon"></label></div>
+      <div class="stat-row"><label class="f">ATK<input data-k="atk" value="${esc(c.atk)}" inputmode="numeric"></label>${c.frame !== 'link' ? `<label class="f">DEF<input data-k="def" value="${esc(c.def)}" inputmode="numeric"></label>` : ''}</div>
+      <div class="row wrap"><label class="row"><input type="checkbox" data-k="tuner" ${c.tuner ? 'checked' : ''}>Tuner</label>
+        ${c.frame !== 'link' && c.frame !== 'token' ? `<label class="row"><input type="checkbox" data-k="pend" ${c.pend ? 'checked' : ''}>Pendulum</label>` : ''}</div>
+      ${c.frame === 'link' ? `<div class="f" style="font-size:13px;color:var(--tx2)">Link arrows (LINK-${linkRating(c)})<div class="arrows" id="e-arrows">${ARROW_GLYPH.map((g, k) => (k === 4 ? '<button class="c"></button>' : '') + `<button data-a="${k}" class="${c.arrows[k] ? 'on' : ''}">${g}</button>`).join('')}</div></div>` : ''}
+      ${c.pend ? `<div class="stat-row"><label class="f">Left scale<input data-k="pl" inputmode="numeric" value="${esc(c.pl)}"></label><label class="f">Right scale<input data-k="pr" inputmode="numeric" value="${esc(c.pr)}"></label></div>
+        <label class="f">Pendulum effect<textarea data-k="pendText" style="min-height:60px">${esc(c.pendText)}</textarea></label>` : ''}` : ''}
+      <label class="f">${mon ? (c.frame === 'normal' ? 'Flavour text' : 'Effect / materials text') : 'Effect text'}<textarea data-k="text">${esc(c.text)}</textarea></label>`;
+    f.oninput = () => { Editor.read(); Editor.preview(); };
+    f.onchange = e => { Editor.read(); if (['frame', 'pend'].includes(e.target.dataset.k)) { if (isST(Editor.c)) { Editor.c.pend = false; if (!(Editor.c.frame === 'spell' ? SPELL_TYPES : TRAP_TYPES).includes(Editor.c.stype)) Editor.c.stype = 'Normal'; } if (Editor.c.frame === 'link') { Editor.c.pend = false; Editor.c.def = ''; } Editor.form(); } Editor.preview(); };
+    const ar = $('#e-arrows'); if (ar) ar.onclick = e => { const k = e.target.closest('[data-a]')?.dataset.a; if (k == null) return; c.arrows[+k] = c.arrows[+k] ? 0 : 1; Editor.form(); Editor.preview(); };
+  },
+  read() {
+    const c = Editor.c;
+    $$('#e-form [data-k]').forEach(el => { const k = el.dataset.k; c[k] = el.type === 'checkbox' ? el.checked : el.value; });
+    c.level = c.level === '' ? '' : (+c.level || 0);
+  },
+  preview() {
+    clearTimeout(Editor.t);
+    Editor.t = setTimeout(async () => { const cv = await renderCardCanvas(Editor.c, 420); const p = $('#e-pv'); if (p) p.getContext('2d').drawImage(cv, 0, 0); }, 80);
+  },
+  async pickImage() {
+    const [f] = await pickFiles('image/*', false); if (!f) return;
+    try { const im = await fileToImage(f); Editor.srcImg = im; await Editor.crop(im); Editor.render(); }
+    catch (e) { toast('Could not open that picture'); }
+  },
+  crop(im) {
+    return new Promise(res => {
+      const c = Editor.c, full = c.imageMode === 'full';
+      const ratio = full ? 59 / 86 : (c.pend ? 368 / 270 : 1);
+      const BW = Math.min(320, innerWidth * 0.8), BH = BW / ratio;
+      const v = UI.sheet(`<div class="hd"><b>Crop picture</b></div><div class="muted tiny" style="margin-bottom:8px">Drag to move · pinch or slide to zoom</div>
+        <div class="crop" id="cr" style="height:${BH}px;width:${BW}px"><img src="${im.src}"></div>
+        <input type="range" id="cr-z" min="1" max="5" step="0.01" value="1" style="margin-top:10px">
+        <div class="row" style="justify-content:flex-end;margin-top:6px"><button class="ghost" data-a="no">Cancel</button><button class="pri" data-a="ok">Use picture</button></div>`, { center: true, modal: true, onclose: () => res(false) });
+      const W = im.naturalWidth, H = im.naturalHeight, base = Math.max(BW / W, BH / H);
+      let z = 1, ox = (BW - W * base) / 2, oy = (BH - H * base) / 2; const pic = $('#cr img', v);
+      const fix = () => { const s = base * z; ox = clamp(ox, BW - W * s, 0); oy = clamp(oy, BH - H * s, 0); pic.style.width = W + 'px'; pic.style.height = H + 'px'; pic.style.transform = `translate(${ox}px,${oy}px) scale(${s})`; };
+      fix();
+      const setZ = nz => { const s0 = base * z; const cx = (BW / 2 - ox) / s0, cy = (BH / 2 - oy) / s0; z = clamp(nz, 1, 5); const s = base * z; ox = BW / 2 - cx * s; oy = BH / 2 - cy * s; $('#cr-z', v).value = z; fix(); };
+      $('#cr-z', v).oninput = e => setZ(+e.target.value);
+      const ptrs = new Map(); let pd = null;
+      const box = $('#cr', v);
+      box.addEventListener('pointerdown', e => { box.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pd = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z }; } });
+      box.addEventListener('pointermove', e => {
+        if (!ptrs.has(e.pointerId)) return; const [px, py] = ptrs.get(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+        if (ptrs.size === 2 && pd) { const [a, b] = [...ptrs.values()]; setZ(pd.z * Math.hypot(a[0] - b[0], a[1] - b[1]) / pd.d); }
+        else { ox += e.clientX - px; oy += e.clientY - py; fix(); }
+      });
+      const up = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pd = null; };
+      box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
+      box.addEventListener('wheel', e => { e.preventDefault(); setZ(z * Math.exp(-e.deltaY * 0.002)); }, { passive: false });
+      v.addEventListener('click', e => {
+        const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
+        if (a === 'ok') {
+          const s = base * z; const crop = { sx: -ox / s, sy: -oy / s, sw: BW / s, sh: BH / s };
+          const outW = full ? 480 : (c.pend ? 640 : 600), outH = Math.round(outW / ratio);
+          c.image = shrinkImage(im, outW, outH, { ...crop, outW, outH }); Faces.drop(c.id);
+        }
+        v._onclose = null; UI.close(v); res(a === 'ok');
+      });
+    });
+  },
+};
+
+/* ----- Settings ----- */
+const SettingsScr = {
+  async render() {
+    const scr = $('#scr-settings');
+    let est = ''; try { const e = await navigator.storage?.estimate?.(); if (e) est = `${(e.usage / 1048576).toFixed(1)} MB used`; } catch (e) { }
+    let persisted = false; try { persisted = await navigator.storage?.persisted?.(); } catch (e) { }
+    const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    scr.innerHTML = `<div class="bar"><button class="icon ghost" id="s-back">${ICON.back}</button><h2>Settings</h2></div>
+      <div class="scroll" style="max-width:640px;margin:0 auto;width:100%">
+        <h3>Duel defaults</h3><div class="card-box col">
+          <div class="stat-row"><label class="f">Starting LP<input id="s-lp" inputmode="numeric" value="${Settings.lp}"></label><label class="f">Opening hand<input id="s-h" inputmode="numeric" value="${Settings.handSize}"></label></div>
+          <label class="row"><input type="checkbox" id="s-flip" ${Settings.autoFlip ? 'checked' : ''}><span class="grow">Spin the table to the active player at End turn</span></label>
+          <label class="row"><input type="checkbox" id="s-snap" ${Settings.snap ? 'checked' : ''}><span class="grow">Snap cards to zones</span></label>
+          <label class="row"><input type="checkbox" id="s-anim" ${Settings.anim ? 'checked' : ''}><span class="grow">Animations</span></label></div>
+        <h3>Backup</h3><div class="card-box col">
+          <div class="muted small">One file with all cards, images, decks and saved duels. Browsers can clear stored data, so back up often.</div>
+          <div class="row"><button class="grow pri" id="s-exp">Export backup</button><button class="grow" id="s-imp">Import backup</button></div>
+          <div class="muted tiny">${est}${est ? ' · ' : ''}${persisted ? 'Storage is marked as persistent' : 'Storage not yet marked persistent'}</div>
+          <button class="sm" id="s-check">Run storage check</button></div>
+        <h3>Library</h3><div class="card-box col">
+          <button id="s-presets">Restore preset cards and Sample Deck</button>
+          <button class="danger" id="s-wipe">Erase everything on this device</button></div>
+        <h3>Install on iPhone</h3><div class="card-box small muted" style="-webkit-user-select:text;user-select:text">
+          ${standalone ? '<b class="good">Running as a Home Screen app.</b><br>' : ''}
+          1. Host these files (for example on GitHub Pages) and open the link in Safari.<br>
+          2. Tap Share → Add to Home Screen.<br>
+          3. Open it from the icon once while online; after that it works offline.<br>
+          Import your cards inside the Home Screen app: Safari keeps its data separately.</div>
+        <h3>Tips</h3><div class="card-box small muted">
+          Drag cards anywhere. Tap a card for its menu, hold to read it full size. Drag hand cards upward onto the table. In pile viewers, drag a card sideways to place it.
+          Look mode (eye button) locks cards and lets you pan, zoom and tilt. Desktop: L look mode, F flip, Ctrl+Z / Ctrl+Shift+Z undo/redo, WASD + Q/E tilt in look mode.</div>
+        <div class="muted tiny" style="text-align:center;margin-top:20px">Fan-made table. No official card art, names or logos are included.</div>
+      </div>`;
+    $('#s-back').onclick = () => Screens.go('title');
+    scr.onchange = () => {
+      Settings.lp = Math.max(1, parseInt($('#s-lp').value) || 8000); Settings.handSize = clamp(parseInt($('#s-h').value) || 0, 0, 20);
+      Settings.autoFlip = $('#s-flip').checked; Settings.snap = $('#s-snap').checked; Settings.anim = $('#s-anim').checked; saveSettings();
+    };
+    $('#s-exp').onclick = () => SettingsScr.exportAll();
+    $('#s-imp').onclick = () => SettingsScr.importAll();
+    $('#s-check').onclick = () => SettingsScr.check();
+    $('#s-presets').onclick = async () => { await seedPresets(true); toast('Presets restored'); };
+    $('#s-wipe').onclick = async () => {
+      if (!await UI.confirm('Erase all cards, decks and duels on this device? Export a backup first if you want to keep them.', 'Erase', true)) return;
+      for (const st of ['cards', 'decks', 'duels', 'snaps', 'kv']) await DB.clear(st);
+      location.reload();
+    };
+  },
+  async exportAll() {
+    toast('Preparing backup…');
+    const [cards, decks, duels] = await Promise.all([DB.all('cards'), DB.all('decks'), DB.all('duels')]);
+    const keys = await DB.keys('snaps'); const vals = await DB.all('snaps');
+    const data = { format: 'duelsim-backup', v: 1, at: Date.now(), settings: { ...Settings }, cards, decks, duels, snaps: keys.map((k, i) => [k, vals[i]]) };
+    const d = new Date(); const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    await saveFile(`duel-simulator-backup-${stamp}.json`, JSON.stringify(data));
+  },
+  async importAll() {
+    const [f] = await pickFiles('.json,application/json', false); if (!f) return;
+    try {
+      const j = JSON.parse(await readText(f));
+      if (j.format === 'duelsim-deck') { toast('That is a deck file. Use Decks → Import.'); return; }
+      if (j.format !== 'duelsim-backup') throw new Error('Not a backup file');
+      if (!await UI.confirm(`Import ${j.cards.length} cards, ${j.decks.length} decks and ${j.duels.length} duels? Items with the same ID are replaced; nothing else is deleted.`, 'Import')) return;
+      await DB.putMany('cards', j.cards.map(c => [c.id, c])); await DB.putMany('decks', j.decks.map(d => [d.id, d]));
+      await DB.putMany('duels', j.duels.map(d => [d.id, d])); await DB.putMany('snaps', j.snaps || []);
+      if (j.settings) { Object.assign(Settings, j.settings, { lastDuel: j.settings.lastDuel || Settings.lastDuel }); await saveSettings(); }
+      toast('Backup imported'); setTimeout(() => location.reload(), 900);
+    } catch (e) { toast('Could not import: ' + e.message); }
+  },
+  async check() {
+    const lines = [];
+    try {
+      const cv = document.createElement('canvas'); cv.width = 64; cv.height = 64; const g = cv.getContext('2d'); g.fillStyle = '#7c8cff'; g.fillRect(0, 0, 64, 64);
+      const img = cv.toDataURL('image/jpeg', .8); await DB.put('kv', '__check', { img, t: Date.now() }); const back = await DB.get('kv', '__check');
+      lines.push(back && back.img === img ? '✓ Saving and reading data works' : '✗ Data did not read back'); await DB.del('kv', '__check');
+    } catch (e) { lines.push('✗ Storage error: ' + e.message); }
+    try { if (navigator.storage?.persist) { const p = await navigator.storage.persist(); lines.push(p ? '✓ Browser agreed to keep data' : '• Browser may clear data under pressure. Keep backups.'); } } catch (e) { }
+    lines.push((matchMedia('(display-mode: standalone)').matches || navigator.standalone) ? '✓ Running from the Home Screen' : '• Running in the browser, not the Home Screen app');
+    lines.push(navigator.serviceWorker?.controller ? '✓ Offline helper active' : '• Offline helper not active yet (open once online from the hosted link)');
+    UI.sheet(`<div class="hd"><b>Storage check</b></div><div class="col">${lines.map(l => `<div>${esc(l)}</div>`).join('')}</div>`, { center: true });
+    SettingsScr.render();
+  },
+};
+
+/* ===== Boot ===== */
+(async function boot() {
+  try {
+    await DB.open(); await loadAll();
+    if (!Settings.seeded || !Lib.cards.size) await seedPresets(false);
+    navigator.storage?.persist?.().catch(() => { });
+  } catch (e) {
+    document.body.innerHTML = `<div style="padding:40px;color:#fff">Storage is unavailable here (${esc(e.message)}). Private browsing can block it.</div>`; return;
+  }
+  Screens.go('title');
+  if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => { });
+})();
+
+</script>
+</body>
+</html>
