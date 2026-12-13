@@ -35,6 +35,9 @@ Settings → Export backup makes one file with every card, image, deck and duel.
 ## Attacks
 Tap any face-up card on the table and choose **Attack…**, then tap the target card or **Direct**. Any card can attack any other card or attack directly, whatever else is on the field. The card lunges at its target and returns, and the log notes the ATK/DEF numbers. You adjust LP yourself. Attacks show in replays too.
 
+## Declaring effects
+Every card menu (table, hand, GY, banished, Deck and Extra viewers, Xyz materials) has **✦ Declare effect**. The card sparks, pops up so it can be read, and the log records it, for example "✦ P1 uses Cinder Tyrant (GY · P1)". Replays show it the same way.
+
 ## Results, replays and rules
 - Table tools → **Declare result** picks the winner by profile picture, or a Draw. When a player's LP hits 0, the app offers to declare the winner for you.
 - Table tools → **Replay** lets you watch the duel from the start, save it to Replays, or export a replay file. A replay has play/pause, step back/forward, jump to start/end, a scrubber, speeds 0.5× to 4×, and Follow, which turns the table to the active player. It stops at the result.

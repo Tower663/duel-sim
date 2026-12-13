@@ -307,6 +307,16 @@ h3{margin:18px 0 8px;font-size:13px;letter-spacing:.08em;text-transform:uppercas
 
 .replaying #sidelog .bar button{display:none}
 
+.spark{position:fixed;z-index:76;width:0;height:0;pointer-events:none}
+.spark .ring{position:absolute;left:-30px;top:-30px;width:60px;height:60px;border-radius:50%;border:4px solid #ffd54a;box-shadow:0 0 24px #ffd54a,inset 0 0 18px #ffd54a;animation:sring .8s ease-out forwards}
+.spark i{position:absolute;left:-4px;top:-4px;width:8px;height:8px;border-radius:50%;background:#fff6c2;box-shadow:0 0 10px 3px #ffd54a;animation:sfly .85s ease-out forwards}
+@keyframes sring{from{transform:scale(.2);opacity:1}to{transform:scale(2.6);opacity:0}}
+@keyframes sfly{0%{transform:rotate(var(--a)) translateY(0) scale(1.2);opacity:1}100%{transform:rotate(var(--a)) translateY(calc(-1 * var(--d) - 30px)) scale(.2);opacity:0}}
+.declpop{position:fixed;z-index:77;pointer-events:none;transform:translate(-50%,-50%);border-radius:8px;box-shadow:0 0 0 3px #ffd54a,0 0 40px #ffd54aaa,0 14px 30px #000c;animation:dpop 1.5s ease forwards}
+.declpop img{width:100%;height:100%;border-radius:8px;display:block}
+.declpop .dl{position:absolute;left:50%;bottom:-14px;transform:translateX(-50%);background:#ffd54a;color:#2a1c00;font-weight:900;font-size:13px;border-radius:10px;padding:2px 10px;white-space:nowrap}
+@keyframes dpop{0%{opacity:0;transform:translate(-50%,-30%) scale(.5)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.05)}25%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-60%) scale(.95)}}
+
 </style>
 </head>
 <body>
@@ -423,10 +433,18 @@ async function saveFile(name, text) {
 const readText = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsText(f); });
 
 /* ===== Overlays ===== */
+/* On phones, the tap that opens a menu can land a second time on whatever button appears under the finger.
+   A new overlay ignores clicks until a fresh touch starts on it. */
+function guardTaps(el) {
+  const t0 = Date.now(); let armed = false;
+  el.addEventListener('pointerdown', () => { if (Date.now() - t0 > 60) armed = true; }, true);
+  el.addEventListener('click', e => { if (!armed && e.detail !== 0) { e.stopPropagation(); e.preventDefault(); } }, true);
+}
 const UI = {
   stack: [],
   sheet(html, opts = {}) {
     const v = h(`<div class="veil ${opts.center ? 'center' : ''}"><div class="sheet">${opts.center ? '' : '<div class="grab"></div>'}${html}</div></div>`);
+    guardTaps(v);
     v.addEventListener('pointerdown', e => { if (e.target === v) { v._downOnVeil = true; } });
     v.addEventListener('click', e => { if (e.target === v && v._downOnVeil && !opts.modal) UI.close(v); v._downOnVeil = false; });
     document.body.append(v); this.stack.push(v); v._onclose = opts.onclose;
@@ -1160,7 +1178,22 @@ const Duel = {
     const gap = opts.stagger ? (changed.length > 12 ? 25 : 110) : 0;
     changed.forEach(([id, from], k) => { const to = this.anchor(s, id); if (from && to) this.fly(id, s, from, to, k * gap); });
     if (s.atk && (!prev.atk || prev.atk.n !== s.atk.n) && !opts.back) this.attackAnim(s, s.atk);
+    if (s.decl && (!prev.decl || prev.decl.n !== s.decl.n) && !opts.back) this.declareAnim(s, s.decl.id);
     this.refreshers.forEach(f => f());
+  },
+  /* Spark burst on a declared card, plus the card popping up so it can be read, wherever it is */
+  declareAnim(s, id) {
+    const i = s.inst[id]; if (!i) return; const a = this.anchor(s, id); const st = $('#stage').getBoundingClientRect();
+    const x = a ? a.x : st.left + st.width / 2, y = a ? a.y : st.top + st.height / 2;
+    const fx = h(`<div class="spark" style="left:${x}px;top:${y}px"><div class="ring"></div>${Array.from({ length: 14 }, (_, k) => `<i style="--a:${k * 360 / 14}deg;--d:${40 + (k % 3) * 18}px"></i>`).join('')}</div>`);
+    document.body.append(fx); setTimeout(() => fx.remove(), 1100);
+    // show the card itself, face-up, rising from its spot
+    const W = Math.min(150, innerWidth * 0.36), H = W / 0.686;
+    const tx = clamp(x, W / 2 + 8, innerWidth - W / 2 - 8), ty = clamp(y - H * 0.55, st.top + H / 2 + 4, st.bottom - H / 2 - 4);
+    const pop = h(`<div class="declpop" style="left:${tx}px;top:${ty}px;width:${W}px;height:${H}px"><img><div class="dl">Effect!</div></div>`);
+    setFace($('img', pop), cardOf(i)); document.body.append(pop); setTimeout(() => pop.remove(), 1500);
+    const el = i.loc === 'table' ? $('.cf', this.tEls.get(id) || document.createElement('i')) : i.loc === 'hand' && i.ps === D.view ? this.hEls.get(id) : null;
+    if (el && el.animate) el.animate([{ filter: 'brightness(1)', boxShadow: '0 0 0 0 #ffd54a' }, { filter: 'brightness(1.6)', boxShadow: '0 0 34px 10px #ffd54a' }, { filter: 'brightness(1)', boxShadow: '0 3px 8px #000b' }], { duration: 900 });
   },
   /* Thrust the attacker toward its target (or the defending player) and back */
   attackAnim(s, a) {
@@ -1569,7 +1602,7 @@ const Menus = {
       <div class="vbox"><div class="vl">${c.frame === 'normal' ? 'Description' : 'Card text'}</div><p>${esc(c.text || '—')}</p></div>
       ${i && i.note ? `<div class="vbox"><div class="vl">Your note</div><p>${esc(i.note)}</p></div>` : ''}${extraHtml}
       <div class="muted tiny" style="margin-top:10px">Tap anywhere to close</div>`;
-    v.addEventListener('click', () => v.remove());
+    guardTaps(v); v.addEventListener('click', () => v.remove());
     document.body.append(v);
   },
   /* ---------- action list per instance ---------- */
@@ -1590,6 +1623,7 @@ const Menus = {
     const place = (lbl, opts) => () => act(`${lbl}: ${nm}`, s2 => autoPlace(s2, id, opts));
     const pickThen = (prompt, fn) => () => { UI.closeAll(); Duel.setPick({ prompt, fn: tid => { if (tid === id) { toast('Pick a different card'); return; } Duel.setPick(null); fn(tid); } }); };
     const attach = ['Attach as material…', pickThen('Tap the Xyz monster to attach to', tid => act(`Attach ${nm} to ${nameOf(cur().inst[tid])}`, s2 => moveInst(s2, id, { loc: 'mat', host: tid })))];
+    L.push({ sep: 'Effect' }, ['✦ Declare effect', () => this.declare2(id)]);
     if (i.loc === 'table') {
       const def = isDefInst(i);
       L.push({ sep: 'Position' },
@@ -1805,6 +1839,12 @@ const Menus = {
       if (a === 'rules') Rules.open();
     };
   },
+  /* Declare that a card's effect is being used: it sparks wherever it is, and replays show it too */
+  declare2(id) {
+    const i = cur().inst[id]; if (!i) return;
+    const where = i.loc === 'table' ? '' : ` (${LOCN[i.loc]}${i.loc === 'hand' || i.loc === 'mat' ? '' : ' · ' + pname(i.ps ?? i.owner)})`;
+    act(`✦ ${pname(i.owner)} uses ${nameOf(i)}${where}`, s => { s.decl = { n: (cur().decl?.n || 0) + 1, id }; });
+  },
   /* Any face-up card can attack any card, or attack directly, regardless of what else is on the field */
   attack(id) {
     const i = cur().inst[id]; if (!i) return; const nm = nameOf(i), atkSide = faceOf(i), defSide = 1 - atkSide;
@@ -1840,7 +1880,7 @@ const Menus = {
   },
   bigResult(icon, r) {
     const v = h(`<div class="viewer" style="justify-content:center"><div style="font-size:70px;animation:pop .4s">${icon}</div><div style="font-size:44px;font-weight:800;animation:pop .5s">${r}</div><div class="muted tiny" style="margin-top:18px">Tap to close</div></div>`);
-    v.onclick = () => v.remove(); document.body.append(v); setTimeout(() => v.remove(), 2600);
+    guardTaps(v); v.onclick = () => v.remove(); document.body.append(v); setTimeout(() => v.remove(), 2600);
   },
   tableSettings() {
     const v = UI.sheet(`<div class="hd"><b>Table settings</b></div><div class="col">
