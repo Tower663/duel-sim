@@ -748,20 +748,23 @@ function renderBack(W = 300) {
 
 /* Cache of rendered faces (data URLs). key = card id (+ token key) */
 const Faces = {
-  small: new Map(), big: new Map(), pending: new Map(), back: null, backBig: null,
-  drop(id) { this.small.delete(id); this.big.delete(id); },
+  small: new Map(), big: new Map(), pending: new Map(), ver: new Map(), back: null, backBig: null,
+  /* Forget a card's rendered face after it changes. The version stops older renders still in progress from putting the old picture back. */
+  drop(id) { this.small.delete(id); this.big.delete(id); this.pending.delete(id); this.pending.delete(id + ':b'); this.ver.set(id, (this.ver.get(id) || 0) + 1); },
+  v(id) { return this.ver.get(id) || 0; },
   getBack() { if (!this.back) this.back = renderBack(240).toDataURL('image/jpeg', .85); return this.back; },
   getBackBig() { if (!this.backBig) this.backBig = renderBack(600).toDataURL('image/jpeg', .9); return this.backBig; },
   key(c) { return c.id; },
-  /* returns cached URL or null; triggers render and calls back */
   async ensure(c, big) {
-    const m = big ? this.big : this.small, k = this.key(c) + (big ? ':b' : '');
+    const m = big ? this.big : this.small, k = this.key(c) + (big ? ':b' : ''), v0 = this.v(c.id);
     if (m.has(c.id)) return m.get(c.id);
     if (this.pending.has(k)) return this.pending.get(k);
     const p = (async () => {
-      if (!big && c.image && c.imageMode === 'full') { m.set(c.id, c.image); return c.image; }
-      const cv = await renderCardCanvas(c, big ? 600 : 300);
-      const u = cv.toDataURL('image/jpeg', big ? .9 : .82); m.set(c.id, u); this.pending.delete(k); return u;
+      await null; let u;
+      if (!big && c.image && c.imageMode === 'full') u = c.image;
+      else { const cv = await renderCardCanvas(c, big ? 600 : 300); u = cv.toDataURL('image/jpeg', big ? .9 : .82); }
+      if (this.v(c.id) === v0) { m.set(c.id, u); if (this.pending.get(k) === p) this.pending.delete(k); }
+      return u;
     })();
     this.pending.set(k, p); return p;
   },
@@ -773,8 +776,9 @@ function setFace(img, c, big) {
   if (!c) { img.src = Faces.getBack(); return; }
   const m = big ? Faces.big : Faces.small;
   const u = m.get(c.id); if (u) { if (img.src !== u) img.src = u; return; }
-  if (img.dataset.want !== c.id) img.src = BLANK; img.dataset.want = c.id;
-  Faces.ensure(c, big).then(u2 => { if (img.dataset.want === c.id) img.src = u2; });
+  const want = c.id + '#' + Faces.v(c.id);
+  if (img.dataset.want !== want) img.src = BLANK; img.dataset.want = want;
+  Faces.ensure(c, big).then(u2 => { if (img.dataset.want === want && Faces.v(c.id) + '' === want.split('#').pop()) img.src = u2; });
 }
 
 /* ===== Original preset cards (no official names, art or logos) ===== */
