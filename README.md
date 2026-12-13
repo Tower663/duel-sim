@@ -32,7 +32,19 @@ Settings → Export backup makes one file with every card, image, deck and duel.
 - The **list** button opens the log. Tap any line to rewind to it. You can also save checkpoints and restart with the same or a new opening hand.
 - Desktop shortcuts: L for Look mode (then WASD to move, Q/E to tilt, +/- to zoom, R to recentre), F to flip, Ctrl+Z / Ctrl+Shift+Z for undo and redo.
 
+## Attacks
+Tap any face-up card on the table and choose **Attack…**, then tap the target card or **Direct**. Any card can attack any other card or attack directly, whatever else is on the field. The card lunges at its target and returns, and the log notes the ATK/DEF numbers. You adjust LP yourself. Attacks show in replays too.
+
+## Results, replays and rules
+- Table tools → **Declare result** picks the winner by profile picture, or a Draw. When a player's LP hits 0, the app offers to declare the winner for you.
+- Table tools → **Replay** lets you watch the duel from the start, save it to Replays, or export a replay file. A replay has play/pause, step back/forward, jump to start/end, a scrubber, speeds 0.5× to 4×, and Follow, which turns the table to the active player. It stops at the result.
+- Title → **Replays** lists saved replays and imports replay files. **Rules** is a searchable plain-language summary of the official rules.
+- Settings → **Player profiles** sets each player's name and picture (default: red and blue orbs). In the deck builder, **Profile** gives a deck its own name and picture, which replaces the player's while that deck is used.
+
 ## Cards
 - Card creator → **Import images** turns many card pictures into cards at once. Each picture becomes a whole-card face, and the file name becomes the card name.
 - Decks → Import accepts deck files from this app and `.ydk` lists. A `.ydk` creates blank cards named by their code. Import pictures named by those codes (such as `12345678.jpg`) and they attach automatically.
+- Card names are unique. Saving a card whose name matches one you already have (ignoring capitals and extra spaces) is blocked, with an option to open the existing card. Importing a deck uses the cards you already have, matched by name, instead of adding copies. If your library already has duplicates, Card creator shows a **Merge** button.
+- Card creator → **Banlist** sets each card's limit (3, Semi-Limited 2, Limited 1, Forbidden 0). The deck builder enforces it while Limits are on, counting copies by card name.
+- Card pictures: **Art in frame** draws the card from your fields, and a full card picture has its artwork cut out automatically, so you can edit the text. **Whole card** shows the picture as it is. **Adjust crop** fine-tunes the crop, **Reset picture** returns to the original picture, and **Remove picture** goes back to the plain frame. The original picture is kept, so switching modes never loses quality.
 - No official card art, names or logos are included. The preset cards and card back are original placeholders.
