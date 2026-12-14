@@ -35,6 +35,12 @@ Settings → Export backup makes one file with every card, image, deck and duel.
 ## Attacks
 Tap any face-up card on the table and choose **Attack…**, then tap the target card or **Direct**. Any card can attack any other card or attack directly, whatever else is on the field. The card lunges at its target and returns, and the log notes the ATK/DEF numbers. You adjust LP yourself. Attacks show in replays too.
 
+## Summoning, destroying and hidden cards
+- **Choose where it goes:** Summon, Set, Activate, Defense and Pendulum Zone from a card's menu now light up the zones that fit. Tap one, or tap anywhere on the table for free placement. **Auto** picks the first free zone for you.
+- **💥 Destroy** is in every card's menu. The card shakes with a red burst, then moves to its owner's GY (a Pendulum Monster on the field goes face-up to the Extra Deck, and tokens vanish). Table tools → **Destroy cards…** lets you tap several cards, then destroy them all at once. Replays show it.
+- **Shuffle face-down…** (Table tools) mixes the positions of a player's face-down monsters or Spells/Traps, or any cards you pick. The cards gather into one pile, mix, then deal back out, so you can't follow one card.
+- **Secret** (Table tools, on by default) hides face-down cards on the table: menus, the full view and the log say "Face-down card" or "Set a monster". The full view has **Peek** if you really need to look.
+
 ## Declaring effects
 Every card menu (table, hand, GY, banished, Deck and Extra viewers, Xyz materials) has **✦ Declare effect**. The card sparks, pops up so it can be read, and the log records it, for example "✦ P1 uses Cinder Tyrant (GY · P1)". Replays show it the same way.
 

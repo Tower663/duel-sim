@@ -317,6 +317,16 @@ h3{margin:18px 0 8px;font-size:13px;letter-spacing:.08em;text-transform:uppercas
 .declpop .dl{position:absolute;left:50%;bottom:-14px;transform:translateX(-50%);background:#ffd54a;color:#2a1c00;font-weight:900;font-size:13px;border-radius:10px;padding:2px 10px;white-space:nowrap}
 @keyframes dpop{0%{opacity:0;transform:translate(-50%,-30%) scale(.5)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.05)}25%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-60%) scale(.95)}}
 
+.zone.cand{border-color:#3ddc97;background:#3ddc9722;box-shadow:0 0 18px #3ddc9788;animation:cand 1.2s ease-in-out infinite}
+@keyframes cand{50%{box-shadow:0 0 30px #3ddc97cc}}
+.tc.sel .cf{outline:5px solid #ff5d73;outline-offset:3px}
+.shat{position:fixed;z-index:76;width:0;height:0;pointer-events:none}
+.shat i{position:absolute;background-repeat:no-repeat;box-shadow:0 0 6px #000a}
+.shat .boom{position:absolute;left:-60px;top:-60px;width:120px;height:120px;border-radius:50%;background:radial-gradient(circle,#fff6 0%,#ff8a3d 30%,#ff3b3b55 55%,transparent 70%);animation:boom .6s ease-out forwards}
+@keyframes boom{from{transform:scale(.2);opacity:1}to{transform:scale(2.2);opacity:0}}
+
+.fly.dfly{box-shadow:0 0 0 3px #ff5d73,0 0 26px #ff3b3baa,0 10px 24px #000c}
+
 </style>
 </head>
 <body>
@@ -378,7 +388,7 @@ const DB = {
 /* ===== App data in memory ===== */
 const Lib = { cards: new Map(), decks: new Map() };
 const Settings = {
-  autoFlip: true, snap: true, anim: true, lp: 8000, handSize: 5, lastDuel: null, seeded: false,
+  autoFlip: true, snap: true, anim: true, secret: true, lp: 8000, handSize: 5, lastDuel: null, seeded: false,
   profiles: [{ name: 'Player 1', img: null }, { name: 'Player 2', img: null }],
 };
 async function loadAll() {
@@ -903,6 +913,16 @@ function cardOf(inst) {
   return (Replay.on && Replay.cards.get(inst.c)) || Lib.cards.get(inst.c) || Lib.cards.get(Settings.aliases?.[inst.c]) || MISSING;
 }
 const nameOf = i => cardOf(i).name;
+/* "Keep face-down cards secret": face-down cards on the table show no name in menus, views or the log */
+const isSecret = i => Settings.secret !== false && !!i && i.fd && i.loc === 'table';
+const shownName = i => isSecret(i) ? 'a face-down card' : nameOf(i);
+/* Destroy: to the owner's GY (Pendulum Monsters from the field go face-up to the Extra Deck; tokens vanish) */
+function destroyInst(s, id) {
+  const i = s.inst[id]; if (!i || i.loc === 'gy') return;
+  const c = cardOf(i);
+  if (i.loc === 'table' && c.pend && isMonster(c) && !i.tok) moveInst(s, id, { loc: 'extra', side: i.owner, fd: false });
+  else moveInst(s, id, { loc: 'gy', side: i.owner });
+}
 const pname = side => side ? 'P2' : 'P1';
 
 function newInst(s, cid, owner, loc, extra = {}) {
@@ -1165,6 +1185,10 @@ const Duel = {
   /* ----- rendering ----- */
   show(prev, s, opts) {
     const changed = [];
+    const destr = s.destr && (!prev.destr || prev.destr.n !== s.destr.n) && !opts.back ? s.destr.ids : [];
+    // A destroyed card flies to the GY like any other move; only cards with nowhere to go (tokens, or already in the GY) burst in place
+    const shatters = Settings.anim ? destr.filter(id => !s.inst[id] || (s.inst[id].loc === prev.inst[id]?.loc && s.inst[id].ps === prev.inst[id]?.ps)).map(id => [id, this.anchor(prev, id), prev.inst[id]]).filter(x => x[1]) : [];
+    const fdsh = s.fdshuf && (!prev.fdshuf || prev.fdshuf.n !== s.fdshuf.n) && !opts.back && Settings.anim ? s.fdshuf.ids : null;
     if (!opts.noFly && Settings.anim) for (const id in s.inst) {
       const a = prev.inst[id], b = s.inst[id]; if (!a) continue;
       if (a.loc !== b.loc || a.ps !== b.ps || (a.loc !== 'table' && a.loc !== 'hand' && a.loc !== b.loc)) { if (!(a.loc === 'table' && b.loc === 'table')) changed.push([id, this.anchor(prev, id)]); }
@@ -1173,13 +1197,61 @@ const Duel = {
     }
     if (opts.stagger) { const key = id => { const b = s.inst[id]; return b.loc === 'hand' ? (b.ps === s.active ? 0 : 100) + s.piles[b.ps].hand.indexOf(id) : 200 + (s.piles[b.ps]?.[b.loc]?.indexOf(id) ?? 0); }; changed.sort((x, y) => key(x[0]) - key(y[0])); }
     const flips = Object.keys(s.inst).filter(id => prev.inst[id] && s.inst[id].loc === 'table' && prev.inst[id].loc === 'table' && prev.inst[id].fd !== s.inst[id].fd);
+    // Remember how each pile looked, so a pile doesn't show its new top card before the flying card lands on it
+    const snap = {};
+    for (const side of [0, 1]) for (const p of ['deck', 'extra', 'gy', 'ban']) { const pc = $('.pilec', this.zEls.get(p + side)); if (pc) snap[p + side] = { src: $('img', pc).src, n: $('.pc', pc).textContent, vis: pc.style.visibility }; }
     this.render(s, flips);
     for (const id of ['deck0', 'deck1']) { const k = +id.slice(-1); const a = prev.piles[k].deck.join(), b = s.piles[k].deck.join(); if (a !== b && a.length === b.length && prev.piles[k].deck.length > 1) { const pc = $('.pilec', this.zEls.get(id)); pc.classList.remove('shuf'); void pc.offsetWidth; pc.classList.add('shuf'); } }
     const gap = opts.stagger ? (changed.length > 12 ? 25 : 110) : 0;
-    changed.forEach(([id, from], k) => { const to = this.anchor(s, id); if (from && to) this.fly(id, s, from, to, k * gap); });
+    const held = new Set(); let last = 0;
+    changed.forEach(([id, from], k) => {
+      const to = this.anchor(s, id); if (!from || !to) return;
+      const kind = destr.includes(id) ? 'destroy' : '';
+      const end = this.fly(id, s, from, to, k * gap, kind); last = Math.max(last, end);
+      const b = s.inst[id]; if (b && ['deck', 'extra', 'gy', 'ban'].includes(b.loc)) held.add(b.loc + b.ps);
+    });
+    if (held.size) {
+      for (const key of held) { const o = snap[key], pc = $('.pilec', this.zEls.get(key)); if (!o || !pc) continue; $('img', pc).src = o.src; $('.pc', pc).textContent = o.n; pc.style.visibility = o.vis; }
+      clearTimeout(this.pileT); this.pileT = setTimeout(() => this.render(cur()), last + 20);
+    }
     if (s.atk && (!prev.atk || prev.atk.n !== s.atk.n) && !opts.back) this.attackAnim(s, s.atk);
+    for (const [id, a, pi] of shatters) this.shatter(a, pi);
+    if (fdsh) this.shuffleAnim(prev, s, fdsh);
     if (s.decl && (!prev.decl || prev.decl.n !== s.decl.n) && !opts.back) this.declareAnim(s, s.decl.id);
     this.refreshers.forEach(f => f());
+  },
+  /* Destroyed: the card breaks into pieces where it was */
+  shatter(a, pi) {
+    const c = cardOf(pi), H = a.h, W = H * 0.686;
+    const box = h(`<div class="shat" style="left:${a.x}px;top:${a.y}px"><div class="boom"></div></div>`);
+    const url = (pi.fd && pi.loc !== 'hand' ? null : (Faces.small.get(c.id) || (c.image && c.imageMode === 'full' ? c.image : null))) || Faces.getBack();
+    for (let r = 0; r < 3; r++) for (let k = 0; k < 3; k++) {
+      const f = h(`<i style="width:${W / 3}px;height:${H / 3}px;left:${-W / 2 + k * W / 3}px;top:${-H / 2 + r * H / 3}px;background-image:url('${url}');background-size:${W}px ${H}px;background-position:${-k * W / 3}px ${-r * H / 3}px"></i>`);
+      const dx = (k - 1) * (40 + Math.random() * 40), dy = (r - 1) * (40 + Math.random() * 40) + 30, rot = (Math.random() - .5) * 120;
+      f.animate([{ transform: 'none', opacity: 1 }, { transform: 'none', opacity: 1, offset: .18 }, { transform: `translate(${dx}px,${dy}px) rotate(${rot}deg) scale(.8)`, opacity: 0 }], { duration: 900, easing: 'cubic-bezier(.2,.6,.4,1)', fill: 'forwards' });
+      box.append(f);
+    }
+    document.body.append(box); setTimeout(() => box.remove(), 1000);
+  },
+  /* Face-down shuffle: the cards gather, mix, then deal out to their new spots */
+  shuffleAnim(prev, s, ids) {
+    const els = ids.map(id => [id, this.tEls.get(id)]).filter(x => x[1]);
+    if (!els.length) return;
+    const cx = els.reduce((t, [id]) => t + prev.inst[id].x, 0) / els.length, cy = els.reduce((t, [id]) => t + prev.inst[id].y, 0) / els.length;
+    // All cards meet at exactly the same point and their stacking order is re-dealt there, so you can't follow one card through the shuffle
+    const D1 = 1500;
+    els.forEach(([id, el], k) => {
+      const a = prev.inst[id], b = s.inst[id];
+      el.style.zIndex = 8000 + k;
+      el.animate([
+        { transform: `translate(${a.x}px,${a.y}px)` },
+        { transform: `translate(${cx}px,${cy}px)`, offset: .3 },
+        { transform: `translate(${cx - 16}px,${cy - 6}px) rotate(-4deg)`, offset: .4 },
+        { transform: `translate(${cx + 16}px,${cy + 6}px) rotate(4deg)`, offset: .5 },
+        { transform: `translate(${cx}px,${cy}px)`, offset: .62 },
+        { transform: `translate(${b.x}px,${b.y}px)` }], { duration: D1, easing: 'ease-in-out' }).onfinish = () => { el.style.zIndex = s.table.indexOf(id) + 1; };
+    });
+    setTimeout(() => { const z = shuffleArr(els.map((_, k) => k)); els.forEach(([, el], k) => { el.style.zIndex = 8000 + z[k]; }); }, D1 * 0.36);
   },
   /* Spark burst on a declared card, plus the card popping up so it can be read, wherever it is */
   declareAnim(s, id) {
@@ -1225,18 +1297,26 @@ const Duel = {
     if (!el || !el.isConnected) return null; const r = el.getBoundingClientRect(); if (!r.width) return null;
     const hh = Math.max(r.width, r.height) * (i.loc === 'hand' && i.ps !== D.view ? 1 : 1); return { x: r.left + r.width / 2, y: r.top + r.height / 2, h: Math.min(hh, 200) };
   },
-  fly(id, s, a, b, delay = 0) {
+  fly(id, s, a, b, delay = 0, kind = '') {
     const i = s.inst[id]; const c = cardOf(i);
     const showFace = !(i.fd && i.loc !== 'hand');
-    const w0 = a.h * 0.686, el = h(`<div class="fly"><img></div>`); const img = $('img', el);
+    const w0 = a.h * 0.686, el = h(`<div class="fly ${kind === 'destroy' ? 'dfly' : ''}"><img></div>`); const img = $('img', el);
     if (showFace) setFace(img, c); else img.src = Faces.getBack();
     Object.assign(el.style, { left: a.x - w0 / 2 + 'px', top: a.y - a.h / 2 + 'px', width: w0 + 'px', height: a.h + 'px' });
     document.body.append(el);
     const tgt = i.loc === 'table' ? this.tEls.get(id) : i.loc === 'hand' && i.ps === D.view ? this.hEls.get(id) : null;
     if (tgt) tgt.style.visibility = 'hidden';
-    if (delay) el.style.transitionDelay = delay + 'ms';
+    // Destroyed: the card shakes and flashes red where it stands, then goes to the GY
+    const hold = kind === 'destroy' ? 420 : 0;
+    if (hold) {
+      const boom = h(`<div class="shat" style="left:${a.x}px;top:${a.y}px"><div class="boom"></div></div>`); document.body.append(boom); setTimeout(() => boom.remove(), 700);
+      el.animate([{ translate: '0 0', filter: 'brightness(1)' }, { translate: '-5px 0', filter: 'brightness(1.8) saturate(1.6)' }, { translate: '5px 0' }, { translate: '-4px 0' }, { translate: '3px 0', filter: 'brightness(1.4)' }, { translate: '0 0', filter: 'brightness(1)' }], { duration: hold, delay });
+    }
+    const wait = delay + hold;
+    if (wait) el.style.transitionDelay = wait + 'ms';
     requestAnimationFrame(() => requestAnimationFrame(() => { const k = b.h / a.h; el.style.transform = `translate(${b.x - a.x}px,${b.y - a.y}px) scale(${k})`; }));
-    setTimeout(() => { el.remove(); if (tgt) tgt.style.visibility = ''; }, 400 + delay);
+    setTimeout(() => { el.remove(); if (tgt) tgt.style.visibility = ''; }, 400 + wait);
+    return 400 + wait;
   },
   render(s, flips = []) {
     if (!s) return;
@@ -1440,7 +1520,8 @@ const Duel = {
       if (!press || cancel || press.long) { press = null; return; }
       const p = press; press = null;
       if (Replay.on) { if (p.type === 'tc' || p.type === 'hand') Menus.full(cur().inst[p.id]); else if (p.type === 'pile') Menus.pile(p.side, p.pile); return; }
-      if (p.type === 'tc') { if (this.pick) { this.pick.fn(p.id); return; } Menus.card(p.id); }
+      if (this.pick) { this.pickTap(p); return; }
+      if (p.type === 'tc') Menus.card(p.id);
       else if (p.type === 'pile') { if (this.pick) return; Menus.pile(p.side, p.pile); }
       else if (p.type === 'hand') Menus.card(p.id);
     };
@@ -1491,7 +1572,7 @@ const Duel = {
   async drop(d, e) {
     const t = this.dropTarget(e.clientX, e.clientY, d); const s0 = cur(); const i = s0.inst[d.id];
     if (!t || !i) { this.render(s0); return; }
-    const nm = (i.loc === 'deck' && !d.reveal) ? nameOf(i) : nameOf(i);
+    const nm = shownName(i);
     if (t.type === 'table') {
       if (i.loc === 'table' && Math.hypot(i.x - t.x, i.y - t.y) < 3) { this.render(s0); return; }
       const zl = t.zone ? ({ m: 'Monster Zone', s: 'S/T Zone', f: 'Field Zone', e: 'Extra Monster Zone' })[t.zone.kind] : 'table';
@@ -1519,9 +1600,28 @@ const Duel = {
   /* ----- pick mode (attach / equip / target) ----- */
   setPick(p) {
     this.pick = p; const box = $('#modepill');
-    box.innerHTML = p ? `<div class="mode-pill"><span>${esc(p.prompt)}</span>${p.extra ? `<button id="pick-e">${esc(p.extra.label)}</button>` : ''}<button id="pick-x">Cancel</button></div>` : '';
-    if (p) $('#pick-x').onclick = () => this.setPick(null);
-    if (p && p.extra) $('#pick-e').onclick = () => { const f = p.extra.fn; this.setPick(null); f(); };
+    $$('.zone.cand').forEach(z => z.classList.remove('cand')); $$('.tc.sel').forEach(t => t.classList.remove('sel'));
+    if (p && p.multi) p.sel = p.sel || [];
+    const lbl = p && p.multi ? `${esc(p.done.label)} (${p.sel.length})` : '';
+    box.innerHTML = p ? `<div class="mode-pill"><span>${esc(p.prompt)}</span>${p.extra ? `<button id="pick-e">${esc(p.extra.label)}</button>` : ''}${p.multi ? `<button id="pick-d" ${p.sel.length ? '' : 'disabled'}>${lbl}</button>` : ''}<button id="pick-x">Cancel</button></div>` : '';
+    if (!p) return;
+    $('#pick-x').onclick = () => this.setPick(null);
+    if (p.extra) $('#pick-e').onclick = () => { const f = p.extra.fn; this.setPick(null); f(); };
+    if (p.multi) { p.sel.forEach(id => this.tEls.get(id)?.classList.add('sel')); $('#pick-d').onclick = () => { const ids = p.sel.slice(); this.setPick(null); p.done.fn(ids); }; }
+    if (p.zones) for (const z of ZONES) if (p.zones(z)) this.zEls.get(z.id)?.classList.add('cand');
+  },
+  /* Handle a tap while picking. Returns true if it was used. */
+  pickTap(p) {
+    const pk = this.pick; if (!pk) return false;
+    if (pk.zones) {
+      if (p.type === 'pile') return true;
+      const w = this.toWorld(p.x, p.y); const z = zoneAt(w.x, w.y, 6);
+      if (z && z.kind !== 'pile') pk.fn({ x: z.x, y: z.y, zone: z }); else pk.fn({ x: w.x, y: w.y });
+      return true;
+    }
+    if (p.type !== 'tc') return true;
+    if (pk.multi) { const k = pk.sel.indexOf(p.id); if (k >= 0) pk.sel.splice(k, 1); else pk.sel.push(p.id); this.setPick(pk); return true; }
+    pk.fn(p.id); return true;
   },
   /* ----- look mode ----- */
   setLook(on) {
@@ -1582,7 +1682,16 @@ const Menus = {
   thumb(i, extra = '') { return `<div class="thumb" data-id="${i.id}" ${extra}><img data-c="${i.id}"></div>`; },
   fillThumbs(root, s) { $$('img[data-c]', root).forEach(im => { const i = s.inst[im.dataset.c]; if (i) setFace(im, cardOf(i)); }); },
   /* ---------- full card view ---------- */
-  full(i, cardObj, extraHtml = '') {
+  full(i, cardObj, extraHtml = '', peek) {
+    if (i && !cardObj && !peek && isSecret(i)) {
+      const v = h(`<div class="viewer"><img src="${Faces.getBackBig()}"><div class="vt"><h4>Face-down card</h4>
+        <div class="vmeta"><span>On the table</span><span>${isDefInst(i) ? 'Defense position' : 'Face-down'}</span><span>Owner ${pname(i.owner)}</span></div>
+        <div class="muted small">Its name is hidden because "Keep face-down cards secret" is on (Table settings).</div>
+        <button class="sm" data-peek style="margin-top:10px">Peek at this card</button>
+        <div class="muted tiny" style="margin-top:10px">Tap anywhere else to close</div></div></div>`);
+      guardTaps(v); v.addEventListener('click', e => { if (e.target.closest('[data-peek]')) { v.remove(); this.full(i, null, '', true); return; } v.remove(); });
+      document.body.append(v); return;
+    }
     const c = cardObj || cardOf(i); if (!c) return;
     const v = h(`<div class="viewer"><img><div class="vt"></div></div>`);
     setFace($('img', v), c, true);
@@ -1608,7 +1717,8 @@ const Menus = {
   /* ---------- action list per instance ---------- */
   actions(id) {
     const s = cur(), i = s.inst[id]; if (!i) return [];
-    const c = cardOf(i), nm = c.name, mv = (lbl, dest) => () => act(lbl, s2 => moveInst(s2, id, dest));
+    const c = cardOf(i), nm = isSecret(i) ? 'Face-down card' : c.name, mv = (lbl, dest) => () => act(lbl, s2 => moveInst(s2, id, dest));
+    const secretSet = Settings.secret !== false, setName = isMonster(c) ? 'a monster' : 'a card';
     const own = i.owner, L = [];
     const send = [
       ['To hand', mv(`${nm} → hand`, { loc: 'hand', side: own })],
@@ -1620,16 +1730,16 @@ const Menus = {
       ['Shuffle into Deck', mv(`Shuffle ${nm} into Deck`, { loc: 'deck', side: own, pos: 'shuffle' })],
     ];
     if (isExtraType(c) || c.pend) send.push(['To Extra Deck', mv(`${nm} → Extra Deck`, { loc: 'extra', side: own, fd: !(c.pend && !isExtraType(c)) })]);
-    const place = (lbl, opts) => () => act(`${lbl}: ${nm}`, s2 => autoPlace(s2, id, opts));
+    const place = (lbl, opts) => () => { UI.closeAll(); this.placeAt(id, lbl, opts); };
     const pickThen = (prompt, fn) => () => { UI.closeAll(); Duel.setPick({ prompt, fn: tid => { if (tid === id) { toast('Pick a different card'); return; } Duel.setPick(null); fn(tid); } }); };
-    const attach = ['Attach as material…', pickThen('Tap the Xyz monster to attach to', tid => act(`Attach ${nm} to ${nameOf(cur().inst[tid])}`, s2 => moveInst(s2, id, { loc: 'mat', host: tid })))];
-    L.push({ sep: 'Effect' }, ['✦ Declare effect', () => this.declare2(id)]);
+    const attach = ['Attach as material…', pickThen('Tap the Xyz monster to attach to', tid => act(`Attach ${nm} to ${shownName(cur().inst[tid])}`, s2 => moveInst(s2, id, { loc: 'mat', host: tid })))];
+    L.push({ sep: 'Effect' }, ['✦ Declare effect', () => this.declare2(id)], ['💥 Destroy', () => this.destroy([id])]);
     if (i.loc === 'table') {
       const def = isDefInst(i);
       L.push({ sep: 'Position' },
         [def ? 'Attack position' : 'Defense position', () => act(`${nm} → ${def ? 'Attack' : 'Defense'} position`, s2 => { const x = s2.inst[id]; x.rot = baseRotI(x) + (def ? 0 : 90); }), true],
-        [i.fd ? 'Flip face-up' : 'Flip face-down', () => act(`${i.fd ? 'Flip face-up' : 'Turn face-down'}: ${nm}`, s2 => { s2.inst[id].fd = !s2.inst[id].fd; }), true],
-        ['Set', () => act(`Set ${nm}`, s2 => { const x = s2.inst[id]; x.fd = true; if (isMonster(c)) x.rot = baseRotI(x) + 90; }), true],
+        [i.fd ? 'Flip face-up' : 'Flip face-down', () => act(`${i.fd ? 'Flip face-up' : 'Turn face-down'}: ${i.fd ? c.name : (secretSet ? setName : nm)}`, s2 => { s2.inst[id].fd = !s2.inst[id].fd; }), true],
+        ['Set', () => act(`Set ${secretSet ? setName : nm}`, s2 => { const x = s2.inst[id]; x.fd = true; if (isMonster(c)) x.rot = baseRotI(x) + 90; }), true],
         ['↺ 45°', () => act(`Rotate ${nm}`, s2 => { s2.inst[id].rot -= 45; }), true],
         ['↻ 45°', () => act(`Rotate ${nm}`, s2 => { s2.inst[id].rot += 45; }), true],
         ['Straighten', () => act(`Straighten ${nm}`, s2 => { const x = s2.inst[id]; x.rot = baseRotI(x) + (isDefInst(x) ? 90 : 0); }), true]);
@@ -1638,8 +1748,8 @@ const Menus = {
       L.push({ sep: 'Stacks & links' }, attach);
       if (i.mats.length) L.push([`Materials (${i.mats.length})`, () => { UI.closeAll(); this.viewer({ title: `Materials of ${nm}`, list: s2 => s2.inst[id]?.mats || [] }); }]);
       if (i.eq) L.push(['Unequip', () => act(`Unequip ${nm}`, s2 => { s2.inst[id].eq = null; })]);
-      else L.push(['Equip to…', pickThen(`Tap the monster to equip ${nm} to`, tid => act(`Equip ${nm} to ${nameOf(cur().inst[tid])}`, s2 => { s2.inst[id].eq = tid; }))]);
-      L.push(['Target →', pickThen(`Tap the card ${nm} targets`, tid => act(`${nm} targets ${nameOf(cur().inst[tid])}`, s2 => { s2.arrows.push({ from: id, to: tid }); }))]);
+      else L.push(['Equip to…', pickThen(`Tap the monster to equip ${nm} to`, tid => act(`Equip ${nm} to ${shownName(cur().inst[tid])}`, s2 => { s2.inst[id].eq = tid; }))]);
+      L.push(['Target →', pickThen(`Tap the card ${nm} targets`, tid => act(`${nm} targets ${shownName(cur().inst[tid])}`, s2 => { s2.arrows.push({ from: id, to: tid }); }))]);
       L.push({ sep: 'Extras' });
       L.push({ counter: true });
       if (isMonster(c)) L.push(['ATK / DEF…', () => { UI.closeAll(); this.statSheet(id); }]);
@@ -1668,7 +1778,7 @@ const Menus = {
     if (Replay.on) { this.full(cur().inst[id]); return; }
     const s = cur(), i = s.inst[id]; if (!i) return;
     const c = cardOf(i);
-    const v = UI.sheet(`<div class="hd"><div class="cprev"><div class="pc2"><img></div></div><div class="grow"><b style="display:block">${esc(c.name)}</b>
+    const v = UI.sheet(`<div class="hd"><div class="cprev"><div class="pc2"><img></div></div><div class="grow"><b style="display:block">${esc(isSecret(i) ? 'Face-down card' : c.name)}</b>
       <span class="muted small" data-st></span></div>
       <button class="sm" data-full>View</button></div><div class="body"><div class="acts"></div></div>`);
     $('[data-full]', v).onclick = () => this.full(cur().inst[id]);
@@ -1821,6 +1931,7 @@ const Menus = {
       <button data-a="token">Token…</button><button data-a="coin">Flip coin</button><button data-a="dice">Roll die</button>
       <button data-a="notes">Duel notes</button><button data-a="arrows" ${s.arrows.length ? '' : 'disabled'}>Clear arrows</button><button data-a="log">Log & checkpoints</button>
       <button data-a="restart">Restart…</button><button data-a="center">Recentre view</button><button data-a="settings">Table settings</button>
+      <button data-a="destroy">💥 Destroy cards…</button><button data-a="fdshuf">Shuffle face-down…</button><button data-a="secret">${Settings.secret !== false ? 'Secret: on' : 'Secret: off'}</button>
       <button data-a="result" class="pri">${s.result ? 'Change result' : 'Declare result'}</button><button data-a="replay">Replay…</button><button data-a="rules">Rules</button>
     </div></div>`);
     v.onclick = async e => {
@@ -1835,9 +1946,58 @@ const Menus = {
       if (a === 'center') Duel.recenter();
       if (a === 'settings') this.tableSettings();
       if (a === 'result') this.resultSheet();
+      if (a === 'destroy') Duel.setPick({ multi: true, prompt: 'Tap the cards to destroy', done: { label: 'Destroy', fn: ids => this.destroy(ids) } });
+      if (a === 'fdshuf') this.fdShuffleMenu();
+      if (a === 'secret') { Settings.secret = Settings.secret === false; saveSettings(); toast(Settings.secret ? 'Face-down cards are kept secret' : 'Face-down card names are shown'); Duel.render(cur()); }
       if (a === 'replay') this.replayMenu();
       if (a === 'rules') Rules.open();
     };
+  },
+  /* Choose where a card goes: tap a highlighted zone (or anywhere on the table), or let the app pick */
+  placeAt(id, lbl, opts) {
+    const i = cur().inst[id]; if (!i) return; const c = cardOf(i), side = opts.side ?? i.owner;
+    const kinds = opts.pendZone ? null : (c.frame === 'spell' && c.stype === 'Field') ? ['f'] : (isST(c) ? ['s'] : ['m', 'e']);
+    const ok = z => opts.pendZone ? (z.pend && z.side === side) : (kinds.includes(z.kind) && (z.side === side || z.side === -1));
+    const name = opts.fd && Settings.secret !== false ? (isMonster(c) ? 'a monster' : 'a card') : c.name;
+    const label = `${lbl}: ${name}`;
+    Duel.setPick({
+      prompt: `${lbl} ${opts.fd && Settings.secret !== false ? 'it' : c.name}: tap a zone`, zones: ok,
+      extra: { label: 'Auto', fn: () => act(label, s => autoPlace(s, id, opts)) },
+      fn: pt => {
+        Duel.setPick(null);
+        const face = pt.zone && pt.zone.side >= 0 ? pt.zone.side : (rowSide(pt.y) >= 0 ? rowSide(pt.y) : side);
+        act(label, s => moveInst(s, id, { loc: 'table', x: pt.x, y: pt.y, fd: !!opts.fd, def: !!opts.def, face }));
+      },
+    });
+  },
+  destroy(ids) {
+    const s0 = cur(); ids = ids.filter(id => s0.inst[id]); if (!ids.length) return;
+    const names = ids.map(id => { const i = s0.inst[id]; return i.fd && i.loc === 'table' ? cardOf(i).name : nameOf(i); });
+    act(`💥 Destroy ${names.length > 3 ? names.length + ' cards' : names.join(', ')}`, s => { ids.forEach(id => destroyInst(s, id)); s.destr = { n: (cur().destr?.n || 0) + 1, ids }; });
+  },
+  /* Shuffle the positions of face-down cards so you can't tell which is which */
+  fdShuffleMenu() {
+    const s = cur(); const rows = [];
+    for (const side of [0, 1]) for (const [kind, nm] of [['m', 'monsters'], ['s', 'Spells/Traps']]) {
+      const ids = s.table.filter(id => { const i = s.inst[id]; if (!i.fd || faceOf(i) !== side) return false; const z = zoneAt(i.x, i.y, 6); const k = z ? (z.kind === 'e' ? 'm' : z.kind) : (Math.abs(i.y - G.MID) < G.PY * 1.5 ? 'm' : 's'); return k === kind; });
+      if (ids.length >= 2) rows.push({ label: `${pname(side)} face-down ${nm} (${ids.length})`, value: ids });
+    }
+    rows.push({ label: 'Pick the cards to shuffle…', value: 'pick' });
+    UI.choose('Shuffle face-down cards', rows).then(v => {
+      if (v === 'pick') Duel.setPick({ multi: true, prompt: 'Tap the cards to shuffle', done: { label: 'Shuffle', fn: ids => this.fdShuffle(ids) } });
+      else if (v) this.fdShuffle(v);
+    });
+  },
+  fdShuffle(ids) {
+    if (ids.length < 2) { toast('Pick at least 2 cards'); return; }
+    act(`Shuffled ${ids.length} face-down cards`, s => {
+      const pos = ids.map(id => { const i = s.inst[id]; return { x: i.x, y: i.y, rot: i.rot, face: i.face }; });
+      let order = pos.map((_, k) => k); for (let t = 0; t < 8; t++) { shuffleArr(order); if (order.some((v, k) => v !== k)) break; }
+      ids.forEach((id, k) => Object.assign(s.inst[id], pos[order[k]]));
+      const idx = s.table.map((t, k) => ids.includes(t) ? k : -1).filter(k => k >= 0), mixed = shuffleArr(idx.map(k => s.table[k]));
+      idx.forEach((k, j) => { s.table[k] = mixed[j]; });   // stacking order gives nothing away either
+      s.fdshuf = { n: (cur().fdshuf?.n || 0) + 1, ids };
+    });
   },
   /* Declare that a card's effect is being used: it sparks wherever it is, and replays show it too */
   declare2(id) {
