@@ -38,6 +38,8 @@ Tap any face-up card on the table and choose **Attack…**, then tap the target 
 ## Summoning, destroying and hidden cards
 - **Choose where it goes:** Summon, Set, Activate, Defense and Pendulum Zone from a card's menu now light up the zones that fit. Tap one, or tap anywhere on the table for free placement. **Auto** picks the first free zone for you.
 - **💥 Destroy** is in every card's menu. The card shakes with a red burst, then moves to its owner's GY (a Pendulum Monster on the field goes face-up to the Extra Deck, and tokens vanish). Table tools → **Destroy cards…** lets you tap several cards, then destroy them all at once. Replays show it.
+- **⇡ Tribute** is in the menu of every card on the table. The card glows gold, lifts up, then goes to its owner's GY (a Pendulum Monster goes face-up to the Extra Deck, and a token fades away). Table tools → **Tribute cards…** tributes several at once. A monster's menu from the hand has **Tribute Summon…** and **Tribute Set…**: tap the Tributes (the prompt shows how many its Level usually needs), tap Tribute, then pick the zone. The log reads "Tribute Ember Squire, Tidecaller Scout for Cinder Tyrant" and then "Tribute Summon: Cinder Tyrant". Replays show both steps.
+- Zone choices now light up only the free zones (or every zone if none are free). You can still tap any spot.
 - **Shuffle face-down…** (Table tools) mixes the positions of a player's face-down monsters or Spells/Traps, or any cards you pick. The cards gather into one pile, mix, then deal back out, so you can't follow one card.
 - **Secret** (Table tools, on by default) hides face-down cards on the table: menus, the full view and the log say "Face-down card" or "Set a monster". The full view has **Peek** if you really need to look.
 

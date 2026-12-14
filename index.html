@@ -327,6 +327,9 @@ h3{margin:18px 0 8px;font-size:13px;letter-spacing:.08em;text-transform:uppercas
 
 .fly.dfly{box-shadow:0 0 0 3px #ff5d73,0 0 26px #ff3b3baa,0 10px 24px #000c}
 
+.fly.tfly{box-shadow:0 0 0 3px #ffd54a,0 0 30px #ffd54acc,0 10px 24px #000c}
+.shat .boom.gold{background:radial-gradient(circle,#fffbe0cc 0%,#ffd54a 30%,#ffd54a44 55%,transparent 70%)}
+
 </style>
 </head>
 <body>
@@ -917,6 +920,8 @@ const nameOf = i => cardOf(i).name;
 const isSecret = i => Settings.secret !== false && !!i && i.fd && i.loc === 'table';
 const shownName = i => isSecret(i) ? 'a face-down card' : nameOf(i);
 /* Destroy: to the owner's GY (Pendulum Monsters from the field go face-up to the Extra Deck; tokens vanish) */
+/* Tribute: same destination as being sent from the field to the GY */
+const tributeInst = (s, id) => destroyInst(s, id);
 function destroyInst(s, id) {
   const i = s.inst[id]; if (!i || i.loc === 'gy') return;
   const c = cardOf(i);
@@ -1186,6 +1191,9 @@ const Duel = {
   show(prev, s, opts) {
     const changed = [];
     const destr = s.destr && (!prev.destr || prev.destr.n !== s.destr.n) && !opts.back ? s.destr.ids : [];
+    const trib = s.trib && (!prev.trib || prev.trib.n !== s.trib.n) && !opts.back ? s.trib.ids : [];
+    // Tributed tokens have nowhere to go: they rise and fade where they stood
+    const ascends = Settings.anim ? trib.filter(id => !s.inst[id]).map(id => this.anchor(prev, id)).filter(Boolean) : [];
     // A destroyed card flies to the GY like any other move; only cards with nowhere to go (tokens, or already in the GY) burst in place
     const shatters = Settings.anim ? destr.filter(id => !s.inst[id] || (s.inst[id].loc === prev.inst[id]?.loc && s.inst[id].ps === prev.inst[id]?.ps)).map(id => [id, this.anchor(prev, id), prev.inst[id]]).filter(x => x[1]) : [];
     const fdsh = s.fdshuf && (!prev.fdshuf || prev.fdshuf.n !== s.fdshuf.n) && !opts.back && Settings.anim ? s.fdshuf.ids : null;
@@ -1206,7 +1214,7 @@ const Duel = {
     const held = new Set(); let last = 0;
     changed.forEach(([id, from], k) => {
       const to = this.anchor(s, id); if (!from || !to) return;
-      const kind = destr.includes(id) ? 'destroy' : '';
+      const kind = destr.includes(id) ? 'destroy' : trib.includes(id) ? 'tribute' : '';
       const end = this.fly(id, s, from, to, k * gap, kind); last = Math.max(last, end);
       const b = s.inst[id]; if (b && ['deck', 'extra', 'gy', 'ban'].includes(b.loc)) held.add(b.loc + b.ps);
     });
@@ -1216,6 +1224,7 @@ const Duel = {
     }
     if (s.atk && (!prev.atk || prev.atk.n !== s.atk.n) && !opts.back) this.attackAnim(s, s.atk);
     for (const [id, a, pi] of shatters) this.shatter(a, pi);
+    for (const a of ascends) { const g = h(`<div class="shat" style="left:${a.x}px;top:${a.y}px"><div class="boom gold"></div></div>`); document.body.append(g); setTimeout(() => g.remove(), 800); }
     if (fdsh) this.shuffleAnim(prev, s, fdsh);
     if (s.decl && (!prev.decl || prev.decl.n !== s.decl.n) && !opts.back) this.declareAnim(s, s.decl.id);
     this.refreshers.forEach(f => f());
@@ -1300,15 +1309,19 @@ const Duel = {
   fly(id, s, a, b, delay = 0, kind = '') {
     const i = s.inst[id]; const c = cardOf(i);
     const showFace = !(i.fd && i.loc !== 'hand');
-    const w0 = a.h * 0.686, el = h(`<div class="fly ${kind === 'destroy' ? 'dfly' : ''}"><img></div>`); const img = $('img', el);
+    const w0 = a.h * 0.686, el = h(`<div class="fly ${kind === 'destroy' ? 'dfly' : kind === 'tribute' ? 'tfly' : ''}"><img></div>`); const img = $('img', el);
     if (showFace) setFace(img, c); else img.src = Faces.getBack();
     Object.assign(el.style, { left: a.x - w0 / 2 + 'px', top: a.y - a.h / 2 + 'px', width: w0 + 'px', height: a.h + 'px' });
     document.body.append(el);
     const tgt = i.loc === 'table' ? this.tEls.get(id) : i.loc === 'hand' && i.ps === D.view ? this.hEls.get(id) : null;
     if (tgt) tgt.style.visibility = 'hidden';
     // Destroyed: the card shakes and flashes red where it stands, then goes to the GY
-    const hold = kind === 'destroy' ? 420 : 0;
-    if (hold) {
+    const hold = kind === 'destroy' ? 420 : kind === 'tribute' ? 520 : 0;
+    // Tributed: the card glows gold and lifts up as it's offered, then goes to the GY
+    if (kind === 'tribute') {
+      const g = h(`<div class="shat" style="left:${a.x}px;top:${a.y}px"><div class="boom gold"></div></div>`); document.body.append(g); setTimeout(() => g.remove(), 800);
+      el.animate([{ translate: '0 0', scale: 1, filter: 'brightness(1)' }, { translate: '0 -14px', scale: 1.08, filter: 'brightness(1.7) sepia(.5)', offset: .55 }, { translate: '0 -18px', scale: 1.08, filter: 'brightness(1.9) sepia(.6)' }], { duration: hold, delay, fill: 'backwards' });
+    } else if (hold) {
       const boom = h(`<div class="shat" style="left:${a.x}px;top:${a.y}px"><div class="boom"></div></div>`); document.body.append(boom); setTimeout(() => boom.remove(), 700);
       el.animate([{ translate: '0 0', filter: 'brightness(1)' }, { translate: '-5px 0', filter: 'brightness(1.8) saturate(1.6)' }, { translate: '5px 0' }, { translate: '-4px 0' }, { translate: '3px 0', filter: 'brightness(1.4)' }, { translate: '0 0', filter: 'brightness(1)' }], { duration: hold, delay });
     }
@@ -1734,6 +1747,7 @@ const Menus = {
     const pickThen = (prompt, fn) => () => { UI.closeAll(); Duel.setPick({ prompt, fn: tid => { if (tid === id) { toast('Pick a different card'); return; } Duel.setPick(null); fn(tid); } }); };
     const attach = ['Attach as material…', pickThen('Tap the Xyz monster to attach to', tid => act(`Attach ${nm} to ${shownName(cur().inst[tid])}`, s2 => moveInst(s2, id, { loc: 'mat', host: tid })))];
     L.push({ sep: 'Effect' }, ['✦ Declare effect', () => this.declare2(id)], ['💥 Destroy', () => this.destroy([id])]);
+    if (i.loc === 'table') L.push(['⇡ Tribute', () => this.tribute([id])]);
     if (i.loc === 'table') {
       const def = isDefInst(i);
       L.push({ sep: 'Position' },
@@ -1761,8 +1775,11 @@ const Menus = {
       const play = [];
       if (c.frame === 'spell' && c.stype === 'Field') play.push(['Activate (Field)', place('Activate', {})]);
       else if (isST(c)) play.push(['Activate', place('Activate', {})]);
-      else play.push(['Summon (Attack)', place('Summon', {})], ['Defense', place('Summon in Defense', { def: true })]);
+      else {
+        play.push(['Summon (Attack)', place('Summon', {})], ['Defense', place('Summon in Defense', { def: true })]);
+      }
       play.push(['Set', place('Set', { fd: true, def: isMonster(c) })]);
+      if (isMonster(c)) play.push(['⇡ Tribute Summon…', () => { UI.closeAll(); this.tributeFor(id, 'Tribute Summon', {}); }], ['⇡ Tribute Set…', () => { UI.closeAll(); this.tributeFor(id, 'Tribute Set', { fd: true, def: true }); }]);
       if (c.pend) play.push(['Pendulum Zone', place('Pendulum Zone', { pendZone: true })]);
       if (i.loc !== 'hand' || i.ps !== D.view) play.push([`To ${pname(D.view)}'s side`, place('Place', { side: D.view })]);
       L.push({ sep: 'Play' }, ...play);
@@ -1931,7 +1948,7 @@ const Menus = {
       <button data-a="token">Token…</button><button data-a="coin">Flip coin</button><button data-a="dice">Roll die</button>
       <button data-a="notes">Duel notes</button><button data-a="arrows" ${s.arrows.length ? '' : 'disabled'}>Clear arrows</button><button data-a="log">Log & checkpoints</button>
       <button data-a="restart">Restart…</button><button data-a="center">Recentre view</button><button data-a="settings">Table settings</button>
-      <button data-a="destroy">💥 Destroy cards…</button><button data-a="fdshuf">Shuffle face-down…</button><button data-a="secret">${Settings.secret !== false ? 'Secret: on' : 'Secret: off'}</button>
+      <button data-a="destroy">💥 Destroy cards…</button><button data-a="tribute">⇡ Tribute cards…</button><button data-a="fdshuf">Shuffle face-down…</button><button data-a="secret">${Settings.secret !== false ? 'Secret: on' : 'Secret: off'}</button>
       <button data-a="result" class="pri">${s.result ? 'Change result' : 'Declare result'}</button><button data-a="replay">Replay…</button><button data-a="rules">Rules</button>
     </div></div>`);
     v.onclick = async e => {
@@ -1948,6 +1965,7 @@ const Menus = {
       if (a === 'result') this.resultSheet();
       if (a === 'destroy') Duel.setPick({ multi: true, prompt: 'Tap the cards to destroy', done: { label: 'Destroy', fn: ids => this.destroy(ids) } });
       if (a === 'fdshuf') this.fdShuffleMenu();
+      if (a === 'tribute') Duel.setPick({ multi: true, prompt: 'Tap the cards to Tribute', done: { label: 'Tribute', fn: ids => this.tribute(ids) } });
       if (a === 'secret') { Settings.secret = Settings.secret === false; saveSettings(); toast(Settings.secret ? 'Face-down cards are kept secret' : 'Face-down card names are shown'); Duel.render(cur()); }
       if (a === 'replay') this.replayMenu();
       if (a === 'rules') Rules.open();
@@ -1957,7 +1975,10 @@ const Menus = {
   placeAt(id, lbl, opts) {
     const i = cur().inst[id]; if (!i) return; const c = cardOf(i), side = opts.side ?? i.owner;
     const kinds = opts.pendZone ? null : (c.frame === 'spell' && c.stype === 'Field') ? ['f'] : (isST(c) ? ['s'] : ['m', 'e']);
-    const ok = z => opts.pendZone ? (z.pend && z.side === side) : (kinds.includes(z.kind) && (z.side === side || z.side === -1));
+    const fits = z => opts.pendZone ? (z.pend && z.side === side) : (kinds.includes(z.kind) && (z.side === side || z.side === -1));
+    const s0 = cur(), taken = z => s0.table.some(t => t !== id && Math.abs(s0.inst[t].x - z.x) < 30 && Math.abs(s0.inst[t].y - z.y) < 30);
+    const anyFree = ZONES.some(z => fits(z) && !taken(z));
+    const ok = z => fits(z) && (!anyFree || !taken(z));   // light up the free zones (all of them if none are free)
     const name = opts.fd && Settings.secret !== false ? (isMonster(c) ? 'a monster' : 'a card') : c.name;
     const label = `${lbl}: ${name}`;
     Duel.setPick({
@@ -1968,6 +1989,20 @@ const Menus = {
         const face = pt.zone && pt.zone.side >= 0 ? pt.zone.side : (rowSide(pt.y) >= 0 ? rowSide(pt.y) : side);
         act(label, s => moveInst(s, id, { loc: 'table', x: pt.x, y: pt.y, fd: !!opts.fd, def: !!opts.def, face }));
       },
+    });
+  },
+  tribute(ids, forName) {
+    const s0 = cur(); ids = ids.filter(id => s0.inst[id]); if (!ids.length) return;
+    const names = ids.map(id => { const i = s0.inst[id]; return i.fd && i.loc === 'table' ? cardOf(i).name : nameOf(i); });
+    act(`⇡ Tribute ${names.length > 3 ? names.length + ' cards' : names.join(', ')}${forName ? ' for ' + forName : ''}`, s => { ids.forEach(id => tributeInst(s, id)); s.trib = { n: (cur().trib?.n || 0) + 1, ids }; });
+  },
+  /* Tribute Summon / Set: tap the Tributes, then pick the zone for the new monster */
+  tributeFor(id, lbl, opts) {
+    const i = cur().inst[id]; if (!i) return; const c = cardOf(i), lv = +c.level || 0, need = lv >= 7 ? 2 : lv >= 5 ? 1 : 0;
+    const nm = opts.fd && Settings.secret !== false ? 'a monster' : c.name;
+    Duel.setPick({
+      multi: true, prompt: `${lbl} ${nm}: tap the Tributes${need ? ` (usually ${need})` : ''}`,
+      done: { label: 'Tribute', fn: ids => { this.tribute(ids, nm); setTimeout(() => this.placeAt(id, lbl, opts), 250); } },
     });
   },
   destroy(ids) {
